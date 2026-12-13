@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from './schemas/user.schema';
@@ -24,11 +24,47 @@ const PUBLIC_PROFILE_FIELDS =
   'fullName avatarUrl identityVerified city state role createdAt';
 
 @Injectable()
-export class UsersService {
+export class UsersService implements OnModuleInit {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private readonly blocksService: BlocksService,
   ) {}
+
+  /**
+   * Migrate legacy sparse `email_1` / `phone_1` unique indexes (which collide
+   * on `{ email: null }`) to partial unique indexes (`$type: 'string'`), and
+   * clean up any null values stored on those fields.
+   */
+  async onModuleInit() {
+    try {
+      const collection = this.userModel.collection;
+      const indexes = await collection.indexes();
+
+      let droppedLegacy = false;
+      for (const field of ['email', 'phone'] as const) {
+        const idxName = `${field}_1`;
+        const existing = indexes.find((idx) => idx.name === idxName);
+        if (existing && !existing.partialFilterExpression) {
+          await collection.dropIndex(idxName);
+          droppedLegacy = true;
+          this.logger.log(`Dropped legacy sparse index ${idxName}`);
+        }
+      }
+
+      // Unset explicit null values so documents stay clean under partial indexes
+      await this.userModel.updateMany({ email: null }, { $unset: { email: '' } });
+      await this.userModel.updateMany({ phone: null }, { $unset: { phone: '' } });
+
+      if (droppedLegacy) {
+        await this.userModel.syncIndexes();
+        this.logger.log('Synced User partial unique indexes for email and phone');
+      }
+    } catch (err) {
+      this.logger.warn('Failed to migrate User email/phone indexes', err);
+    }
+  }
 
   findByPhone(phone: string) {
     return this.userModel.findOne({ phone }).exec();
@@ -100,7 +136,7 @@ export class UsersService {
 
   updateById(id: string, update: Partial<User>) {
     return this.userModel
-      .findByIdAndUpdate(id, update, { new: true })
+      .findByIdAndUpdate(id, update, { returnDocument: 'after' })
       .exec();
   }
 }

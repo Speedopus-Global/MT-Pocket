@@ -10,19 +10,14 @@ export class User {
   @Prop({
     type: String,
     required: false, // optional — user may register with email instead
-    unique: true,
-    sparse: true,    // allows multiple null values in the index
-    index: true,
   })
-  phone: string | null;
+  phone?: string | null;
 
   @Prop({
     type: String,
-    default: null,
-    unique: true,
-    sparse: true, // unique-sparse: two users can't share an email, but many can have null
+    required: false, // omit default: null so phone-only users don't collide on email
   })
-  email: string | null;
+  email?: string | null;
 
   @Prop({
     type: Boolean,
@@ -303,6 +298,16 @@ export class User {
 export const UserSchema = SchemaFactory.createForClass(User);
 
 UserSchema.index({ location: '2dsphere' });
+// Partial unique indexes enforce uniqueness only for non-null string values
+// (unlike sparse indexes, which still index explicit `null` values).
+UserSchema.index(
+  { phone: 1 },
+  { unique: true, partialFilterExpression: { phone: { $type: 'string' } } },
+);
+UserSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string' } } },
+);
 
 // Safety-net: at least one of phone or email must be present.
 // The real user-facing error is thrown by the service layer before
@@ -311,4 +316,4 @@ UserSchema.pre('validate', function () {
   if (!this.phone && !this.email) {
     throw new Error('A user must have at least one of phone or email');
   }
-});
+});

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { 
@@ -18,6 +18,15 @@ export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isSidebarOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -59,11 +68,13 @@ export default function DashboardLayout() {
       {/* ── Sidebar Navigation ────────────────────────────────────────── */}
       <aside 
         className={`fixed inset-y-0 left-0 transform ${
-          isSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-        } md:sticky md:top-0 md:self-start md:shrink-0 md:translate-x-0 md:shadow-none transition-transform duration-200 ease-in-out z-50 w-64 sm:w-72 md:w-60 max-w-[85vw] bg-sidebar border-r border-border flex flex-col h-screen max-h-screen`}
+          isSidebarOpen
+            ? 'translate-x-0 shadow-2xl pointer-events-auto'
+            : '-translate-x-full pointer-events-none md:pointer-events-auto'
+        } md:sticky md:top-0 md:self-start md:shrink-0 md:translate-x-0 md:shadow-none transition-transform duration-200 ease-in-out z-50 w-64 sm:w-72 md:w-60 max-w-[85vw] bg-sidebar border-r border-border flex flex-col h-dvh max-h-dvh md:h-screen md:max-h-screen overflow-hidden`}
       >
         {/* Sidebar Header */}
-        <div className="p-4 border-b border-border flex items-center justify-between">
+        <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
           <Link to="/dashboard" className="flex items-center gap-2.5 cursor-pointer">
             <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-2xs shrink-0">
               <MtPocketLogo className="w-5 h-5" />
@@ -85,7 +96,7 @@ export default function DashboardLayout() {
 
         {/* User Mini Profile Panel */}
         {user && (
-          <div className="p-3 border-b border-border">
+          <div className="p-3 border-b border-border shrink-0">
             <div className="rounded-lg bg-card border border-border/80 p-2.5 flex items-center gap-2.5">
               <div className="relative shrink-0">
                 {user.avatarUrl ? (
@@ -106,7 +117,7 @@ export default function DashboardLayout() {
         )}
 
         {/* Navigation Items */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto overscroll-contain">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2 mb-2">
             Main Menu
           </p>
@@ -139,7 +150,7 @@ export default function DashboardLayout() {
         </nav>
 
         {/* Sidebar Footer Operations */}
-        <div className="p-3 border-t border-border space-y-1">
+        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border space-y-1 shrink-0">
           <Link 
             to="/marketplace" 
             className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
@@ -168,7 +179,7 @@ export default function DashboardLayout() {
       {isSidebarOpen && (
         <div 
           onClick={() => setIsSidebarOpen(false)}
-          className="fixed inset-0 bg-background/70 backdrop-blur-xs z-40 md:hidden cursor-pointer"
+          className="fixed inset-0 bg-background/70 backdrop-blur-xs z-[45] md:hidden cursor-pointer"
         />
       )}
     </div>

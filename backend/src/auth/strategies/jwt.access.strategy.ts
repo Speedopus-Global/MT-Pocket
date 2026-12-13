@@ -54,7 +54,7 @@ export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt-access') 
 
     return {
       sub: payload.sub,
-      phone: user.phone,
+      phone: user.phone ?? null,
       role: user.role,
       systemRole: user.systemRole,
       accountStatus: user.accountStatus,

@@ -267,12 +267,12 @@ export default function AdminDashboard() {
           </AnimatePresence>
 
           <aside className={`
-            fixed md:sticky top-14 left-0 z-40 h-[calc(100vh-3.5rem)]
-            w-56 bg-sidebar border-r border-border flex flex-col
-            transition-transform duration-200 md:translate-x-0
-            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+            fixed md:sticky top-14 left-0 z-40 h-[calc(100dvh-3.5rem)] md:h-[calc(100vh-3.5rem)] md:self-start md:shrink-0
+            w-56 bg-sidebar border-r border-border flex flex-col overflow-hidden
+            transition-transform duration-200 md:translate-x-0 md:shadow-none
+            ${sidebarOpen ? 'translate-x-0 shadow-2xl pointer-events-auto' : '-translate-x-full pointer-events-none md:pointer-events-auto'}
           `}>
-            <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
+            <nav className="flex-1 min-h-0 px-2.5 py-4 space-y-1 overflow-y-auto overscroll-contain">
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2 mb-2">
                 Navigation
               </p>
