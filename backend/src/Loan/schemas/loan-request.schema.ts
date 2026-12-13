@@ -126,6 +126,7 @@ export class LoanRequest {
 
 export const LoanRequestSchema = SchemaFactory.createForClass(LoanRequest);
 LoanRequestSchema.index({ location: '2dsphere' });
+LoanRequestSchema.index({ status: 1, listingType: 1, createdAt: -1 });
 LoanRequestSchema.index({ status: 1, listingType: 1, category: 1, createdAt: -1 });
 
 // Needed for `search()`'s $text query on `keyword`. `description` is

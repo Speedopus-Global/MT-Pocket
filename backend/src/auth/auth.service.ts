@@ -625,7 +625,10 @@ export class AuthService {
       idDocumentRejectionReason: user.idDocumentRejectionReason,
       avatarUrl: user.avatarUrl,
       address: user.address,
+      city: user.city,
+      state: user.state,
       location: user.location,
+      createdAt: (user as any).createdAt,
     };
   }
 

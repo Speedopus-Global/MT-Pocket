@@ -207,6 +207,8 @@ export const Testimonials = ({
                   <img
                     src={card.photo}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="absolute inset-0 h-full w-full object-cover"
                   />
 
@@ -226,6 +228,8 @@ export const Testimonials = ({
                       <img
                         src={card.photo}
                         alt={card.title}
+                        loading="lazy"
+                        decoding="async"
                         className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-white/40 md:h-12 md:w-12"
                       />
                       <div className="flex min-w-0 flex-col">

@@ -50,7 +50,11 @@ async function reverseGeocode(lat, lng) {
   const data = await res.json();
   const { city, town, village, state_district, state, country } = data.address || {};
   const locality = city || town || village || state_district || '';
-  return [locality, state, country].filter(Boolean).join(', ');
+  return {
+    address: [locality, state, country].filter(Boolean).join(', '),
+    city: locality || '',
+    state: state || '',
+  };
 }
 
 const inputClass =
@@ -86,6 +90,8 @@ export default function Settings() {
   const [email, setEmail]         = useState('');
   const [phone, setPhone]         = useState('');
   const [address, setAddress]     = useState('');
+  const [city, setCity]           = useState('');
+  const [state, setState]         = useState('');
   const [latitude, setLatitude]   = useState('');
   const [longitude, setLongitude] = useState('');
 
@@ -114,8 +120,6 @@ export default function Settings() {
   const [kycHistory, setKycHistory]       = useState([]);
   const [kycHistoryLoading, setKycHistoryLoading] = useState(true);
 
-  const hasHydrated = useRef(false);
-
   const fetchKycHistory = async () => {
     if (!accessToken) return;
     setKycHistoryLoading(true);
@@ -140,17 +144,18 @@ export default function Settings() {
     fetchKycHistory();
   }, [accessToken]);
 
-  // Hydrate form inputs from user
+  // Keep form inputs synchronized with canonical user state whenever not actively editing
   useEffect(() => {
-    if (!user || hasHydrated.current) return;
+    if (!user || isEditing) return;
     setFullName(user.fullName || '');
     setEmail(user.email || '');
     setPhone(user.phone || '');
     setAddress(user.address || '');
+    setCity(user.city || '');
+    setState(user.state || '');
     setLatitude(user.location?.coordinates?.[1] ?? '');
     setLongitude(user.location?.coordinates?.[0] ?? '');
-    hasHydrated.current = true;
-  }, [user]);
+  }, [user, isEditing]);
 
   if (!user) return null;
 
@@ -171,8 +176,10 @@ export default function Settings() {
         setLongitude(lng.toFixed(6));
 
         try {
-          const placeName = await reverseGeocode(lat, lng);
-          if (placeName) setAddress(placeName);
+          const geo = await reverseGeocode(lat, lng);
+          if (geo?.address) setAddress(geo.address);
+          if (geo?.city) setCity(geo.city);
+          if (geo?.state) setState(geo.state);
         } catch {
           // ignore geocode fail
         }
@@ -192,7 +199,9 @@ export default function Settings() {
     );
   };
 
-  const handleStartEditing = () => {
+  const handleStartEditing = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
     setError('');
     setSuccess('');
     setJustSaved(false);
@@ -204,6 +213,8 @@ export default function Settings() {
     setEmail(user.email || '');
     setPhone(user.phone || '');
     setAddress(user.address || '');
+    setCity(user.city || '');
+    setState(user.state || '');
     setLatitude(user.location?.coordinates?.[1] ?? '');
     setLongitude(user.location?.coordinates?.[0] ?? '');
     setGpsDetected(false);
@@ -214,17 +225,48 @@ export default function Settings() {
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!isEditing) return;
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedAddress = address.trim();
+    const trimmedCity = city.trim();
+    const trimmedState = state.trim();
+
+    if (!trimmedName) {
+      setError('Full name is required.');
+      return;
+    }
+    if (user.email && !trimmedEmail) {
+      setError('An email address already linked to your account cannot be cleared.');
+      return;
+    }
+    if (user.phone && !trimmedPhone) {
+      setError('A phone number already linked to your account cannot be cleared.');
+      return;
+    }
+
+    const hasCoords =
+      latitude !== '' &&
+      longitude !== '' &&
+      latitude !== null &&
+      longitude !== null &&
+      Number.isFinite(Number(latitude)) &&
+      Number.isFinite(Number(longitude));
+
     setError('');
     setSuccess('');
     setIsSaving(true);
     try {
       const updated = await api.updateProfile(
         {
-          fullName,
-          email,
-          phone,
-          address,
-          ...(latitude && longitude
+          fullName: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
+          address: trimmedAddress,
+          city: trimmedCity,
+          state: trimmedState,
+          ...(hasCoords
             ? { latitude: parseFloat(latitude), longitude: parseFloat(longitude) }
             : {}),
         },
@@ -237,16 +279,22 @@ export default function Settings() {
         fullName: updated.fullName,
         email: updated.email,
         emailVerified: updated.emailVerified,
+        fullyVerified: Boolean(updated.email && updated.emailVerified),
         phone: updated.phone,
         phoneVerified: updated.phoneVerified,
         address: updated.address,
+        city: updated.city,
+        state: updated.state,
         location: updated.location,
+        ...(updated.createdAt ? { createdAt: updated.createdAt } : {}),
       });
 
       setFullName(updated.fullName || '');
       setEmail(updated.email || '');
       setPhone(updated.phone || '');
       setAddress(updated.address || '');
+      setCity(updated.city || '');
+      setState(updated.state || '');
       setLatitude(updated.location?.coordinates?.[1] ?? '');
       setLongitude(updated.location?.coordinates?.[0] ?? '');
       setGpsDetected(false);
@@ -274,7 +322,16 @@ export default function Settings() {
 
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose a PNG, JPEG, WEBP, or GIF image file.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError('Profile photo must be smaller than 8MB.');
+      return;
+    }
     setError('');
     setSuccess('');
     setIsSaving(true);
@@ -319,7 +376,11 @@ export default function Settings() {
     setEmailVerifying(true);
     try {
       const result = await api.verifyEmail(emailOtp, accessToken);
-      updateUser({ emailVerified: result.emailVerified, email: result.email });
+      updateUser({
+        emailVerified: result.emailVerified,
+        email: result.email,
+        fullyVerified: Boolean(result.email && result.emailVerified),
+      });
       setSuccess('Email verified successfully!');
       setEmailStep('idle');
       setEmailOtp('');
@@ -432,6 +493,8 @@ export default function Settings() {
               email={email} setEmail={setEmail}
               phone={phone} setPhone={setPhone}
               address={address} setAddress={setAddress}
+              city={city} setCity={setCity}
+              state={state} setState={setState}
               isEditing={isEditing} justSaved={justSaved}
               handleStartEditing={handleStartEditing} handleCancelEditing={handleCancelEditing}
               isSaving={isSaving} error={error} success={success}
@@ -527,6 +590,7 @@ export default function Settings() {
 /* ------------------------------------------------------------------ */
 function GeneralSettingsPage({
   user, fullName, setFullName, email, setEmail, phone, setPhone, address, setAddress,
+  city, setCity, state, setState,
   isEditing, justSaved, handleStartEditing, handleCancelEditing,
   isSaving, error, success, isDetecting, gpsDetected,
   handleDetectLocation, handleSaveProfile, handleAvatarChange,
@@ -834,19 +898,53 @@ function GeneralSettingsPage({
                 </div>
               </div>
 
+              {/* Public City & State */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="city" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">City</label>
+                  <input
+                    id="city"
+                    type="text"
+                    disabled={!isEditing}
+                    maxLength={100}
+                    placeholder="Enter your city"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="state" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">State</label>
+                  <input
+                    id="state"
+                    type="text"
+                    disabled={!isEditing}
+                    maxLength={100}
+                    placeholder="Enter your state"
+                    value={state}
+                    onChange={(e) => setState(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 {!isEditing ? (
-                  <button
-                    type="button"
-                    onClick={handleStartEditing}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-bold px-6 py-3.5 text-base hover:bg-primary/95 transition-all shadow-md shadow-primary/20 cursor-pointer"
-                  >
-                    <Pencil size={16} />
-                    Edit Details
-                  </button>
-                ) : (
-                  <>
+                  <div key="view-mode-actions" className="flex flex-wrap items-center gap-3">
                     <button
+                      key="edit-details-btn"
+                      type="button"
+                      onClick={handleStartEditing}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-bold px-6 py-3.5 text-base hover:bg-primary/95 transition-all shadow-md shadow-primary/20 cursor-pointer"
+                    >
+                      <Pencil size={16} />
+                      Edit Details
+                    </button>
+                  </div>
+                ) : (
+                  <div key="edit-mode-actions" className="flex flex-wrap items-center gap-3">
+                    <button
+                      key="save-details-btn"
                       type="submit"
                       disabled={isSaving}
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-bold px-6 py-3.5 text-base hover:bg-primary/95 transition-all shadow-md shadow-primary/20 disabled:opacity-60 cursor-pointer"
@@ -855,6 +953,7 @@ function GeneralSettingsPage({
                       Save Details
                     </button>
                     <button
+                      key="cancel-edit-btn"
                       type="button"
                       disabled={isSaving}
                       onClick={handleCancelEditing}
@@ -862,7 +961,7 @@ function GeneralSettingsPage({
                     >
                       Cancel
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             </form>

@@ -11,7 +11,7 @@ import { api } from '../lib/api';
 import { sendPhoneOtp, verifyPhoneOtpAndGetToken } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 
-const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/v1787051288/logo_pvvfwz.png';
+const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto/v1787051288/logo_pvvfwz.png';
 
 // Roles that should land on /admin after login — keep this in sync with
 // RequireAdmin.jsx's check, since a mismatch here means "logged in fine,

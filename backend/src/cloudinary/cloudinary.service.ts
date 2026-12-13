@@ -39,7 +39,7 @@ export class CloudinaryService {
       cloudinary.uploader.upload(base64, {
         folder: 'mtpocket/avatars',
         resource_type: 'image',
-        transformation: [{ width: 400, height: 400, crop: 'fill', quality: 'auto' }],
+        transformation: [{ width: 400, height: 400, crop: 'fill', quality: 'auto', fetch_format: 'auto' }],
       }, (err, result) => {
         if (err || !result) return reject(err);
         resolve(result);
@@ -53,7 +53,7 @@ export class CloudinaryService {
       cloudinary.uploader.upload(base64, {
         folder: 'mtpocket/products',
         resource_type: 'image',
-        transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }],
+        transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
       }, (err, result) => {
         if (err || !result) return reject(err);
         resolve(result);
@@ -79,6 +79,9 @@ export class CloudinaryService {
           resource_type: resourceType,
           use_filename: true,
           unique_filename: true,
+          ...(isImage
+            ? { transformation: [{ width: 1600, height: 1600, crop: 'limit', quality: 'auto', fetch_format: 'auto' }] }
+            : {}),
         },
         (err, res) => {
           if (err || !res) return reject(err ?? new Error('Chat media upload failed'));

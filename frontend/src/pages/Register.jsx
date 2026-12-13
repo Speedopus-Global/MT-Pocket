@@ -32,7 +32,7 @@ import { sendPhoneOtp, verifyPhoneOtpAndGetToken } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { StickyBanner } from '../components/ui/sticky-banner';
 
-const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/v1787051288/logo_pvvfwz.png';
+const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto/v1787051288/logo_pvvfwz.png';
 
 const CONSENT_SUMMARY = [
   'MT Pocket is a peer-to-peer technology matching platform and never handles, holds, or transmits money between users.',

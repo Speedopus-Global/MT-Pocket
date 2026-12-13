@@ -48,10 +48,15 @@ export class UserController {
     const userId = (req.user as any).sub;
     const updateData: Record<string, any> = {};
 
-    if (dto.fullName !== undefined) updateData.fullName = dto.fullName;
+    if (dto.fullName !== undefined) {
+      if (!dto.fullName.trim()) {
+        throw new BadRequestException('Full name cannot be empty');
+      }
+      updateData.fullName = dto.fullName.trim();
+    }
     if (dto.address !== undefined) updateData.address = dto.address;
-    if (dto.city !== undefined) updateData.city = dto.city;
-    if (dto.state !== undefined) updateData.state = dto.state;
+    if (dto.city !== undefined) updateData.city = dto.city || null;
+    if (dto.state !== undefined) updateData.state = dto.state || null;
 
     const existingUser =
       dto.email !== undefined || dto.phone !== undefined

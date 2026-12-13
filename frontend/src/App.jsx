@@ -1,31 +1,42 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import Layout from './components/layout/layout.jsx';
-import DashboardLayout from './components/layout/DashboardLayout.jsx';
 import RequireAuth from './components/guards/RequireAuth.jsx';
 import RequireAdmin from './components/guards/RequireAdmin.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
 import Home from './pages/Home.jsx';
-import Login from './pages/Login.jsx';
-import Register from './pages/Register.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import Profile from './pages/Profile.jsx';
-import Settings from './pages/Settings.jsx';
-import AdminDashboard from './pages/AdminDashboard.jsx';
-import Unauthorized from './pages/Unauthorized.jsx';
 import ThemeToggle from './components/ui/ThemeToggle';
-import Marketplace from './pages/MarketPlace';
-import UserProfile from './pages/UserProfile';
-import AboutUs from './pages/AboutUs';
-import TermsConditions from './pages/TermsConditions';
-import PrivacyPolicy from './pages/PrivacyPolicy';
-import KYCConsentNotice from './pages/Kyconsentnotice';
-import RefundPolicy from './pages/RefundPolicy';
-import CookiePolicy from './pages/CookiePolicy';
-import CommunityGuidelines from './pages/CommunityGuidelines';
-import Chat from './pages/Chat';
-import HelpAndSupport from './pages/HelpAndSupport';
-import NotFound from './pages/NotFound';
+
+const DashboardLayout     = lazy(() => import('./components/layout/DashboardLayout.jsx'));
+
+const Login               = lazy(() => import('./pages/Login.jsx'));
+const Register            = lazy(() => import('./pages/Register.jsx'));
+const Dashboard           = lazy(() => import('./pages/Dashboard.jsx'));
+const Profile             = lazy(() => import('./pages/Profile.jsx'));
+const Settings            = lazy(() => import('./pages/Settings.jsx'));
+const AdminDashboard      = lazy(() => import('./pages/AdminDashboard.jsx'));
+const Unauthorized        = lazy(() => import('./pages/Unauthorized.jsx'));
+const Marketplace         = lazy(() => import('./pages/MarketPlace'));
+const UserProfile         = lazy(() => import('./pages/UserProfile'));
+const AboutUs             = lazy(() => import('./pages/AboutUs'));
+const TermsConditions     = lazy(() => import('./pages/TermsConditions'));
+const PrivacyPolicy       = lazy(() => import('./pages/PrivacyPolicy'));
+const KYCConsentNotice    = lazy(() => import('./pages/Kyconsentnotice'));
+const RefundPolicy        = lazy(() => import('./pages/RefundPolicy'));
+const CookiePolicy        = lazy(() => import('./pages/CookiePolicy'));
+const CommunityGuidelines = lazy(() => import('./pages/CommunityGuidelines'));
+const Chat                = lazy(() => import('./pages/Chat'));
+const HelpAndSupport      = lazy(() => import('./pages/HelpAndSupport'));
+const NotFound            = lazy(() => import('./pages/NotFound'));
+
+function RouteFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground text-sm font-medium">
+      Loading…
+    </div>
+  );
+}
 
 function App() {
   return (
@@ -35,6 +46,7 @@ function App() {
         <div className="fixed bottom-4 right-4 z-[1001]">
           <ThemeToggle />
         </div>
+        <Suspense fallback={<RouteFallback />}>
         <Routes>
           {/* Auth pages — public guest access */}
           <Route path="/login"    element={<Login />} />
@@ -91,6 +103,7 @@ function App() {
           {/* 404 Catch-All Route */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

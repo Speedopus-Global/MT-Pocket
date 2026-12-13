@@ -1,15 +1,15 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUp, Check } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import ConsentCheckpointModal from '../components/ui/ConsentCheckpointModal';
-import WhyTrust from "./TrustStripe";
-import HowItWorks from './HowitWorks';
-import FeatureSection from './FeatureSection';
-import TrustSafetySection from './TrustSafetySection';
-import Testimonials from './Testimonials';
-import FAQSection from './Faq';
-import ContactSection from './ContactSection';
+
+const ConsentCheckpointModal = lazy(() => import('../components/ui/ConsentCheckpointModal'));
+const WhyTrust = lazy(() => import('./TrustStripe'));
+const HowItWorks = lazy(() => import('./HowitWorks'));
+const FeatureSection = lazy(() => import('./FeatureSection'));
+const TrustSafetySection = lazy(() => import('./TrustSafetySection'));
+const Testimonials = lazy(() => import('./Testimonials'));
+const FAQSection = lazy(() => import('./Faq'));
+const ContactSection = lazy(() => import('./ContactSection'));
 
 
 const trustItems = [
@@ -18,12 +18,6 @@ const trustItems = [
   'Transparent Negotiation',
   'Local Lending'
 ];
-
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 18 },
-  visible: { opacity: 1, y: 0 }
-};
 
  
 
@@ -36,11 +30,49 @@ function TrustBadge({ label }) {
   );
 }
 
+function DeferredSection({ id, minHeight = '280px', forceMount = false, children }) {
+  const ref = useRef(null);
+  const [shouldRender, setShouldRender] = useState(forceMount);
+
+  useEffect(() => {
+    if (forceMount) setShouldRender(true);
+  }, [forceMount]);
+
+  useEffect(() => {
+    if (shouldRender) return;
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setShouldRender(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldRender(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '100px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldRender]);
+
+  return (
+    <div id={id} ref={ref} style={{ minHeight: shouldRender ? undefined : minHeight }}>
+      {shouldRender ? (
+        <Suspense fallback={<div style={{ minHeight }} />}>{children}</Suspense>
+      ) : null}
+    </div>
+  );
+}
+
 export default function Home() {
   const location = useLocation();
   const navigate = useNavigate();
   const [consentOpen, setConsentOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const hasHashNavigation = Boolean(location.hash);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -134,61 +166,61 @@ export default function Home() {
         </div>
       </section>
 
-      <WhyTrust />
+      <DeferredSection minHeight="220px" forceMount={hasHashNavigation}>
+        <WhyTrust />
+      </DeferredSection>
 
-      <div id="how-it-works">
+      <DeferredSection id="how-it-works" minHeight="320px" forceMount={hasHashNavigation}>
         <HowItWorks />
-      </div>
+      </DeferredSection>
 
-      <div id="what-we-offer">
+      <DeferredSection id="what-we-offer" minHeight="360px" forceMount={hasHashNavigation}>
         <FeatureSection />
-      </div>
+      </DeferredSection>
 
-      <div id="trust-safety">
+      <DeferredSection id="trust-safety" minHeight="320px" forceMount={hasHashNavigation}>
         <TrustSafetySection />
-      </div>
+      </DeferredSection>
 
-      <div id="testimonials">
+      <DeferredSection id="testimonials" minHeight="420px" forceMount={hasHashNavigation}>
         <Testimonials />
-      </div>
+      </DeferredSection>
 
-      <div id="faq">
+      <DeferredSection id="faq" minHeight="320px" forceMount={hasHashNavigation}>
         <FAQSection />
-      </div>
+      </DeferredSection>
 
-      <div id="contact">
+      <DeferredSection id="contact" minHeight="400px" forceMount={hasHashNavigation}>
         <ContactSection />
-      </div>
+      </DeferredSection>
 
       {/* ⚠️ Step 0 Consent Modal — soft gate, not legally binding */}
-      <ConsentCheckpointModal
-        open={consentOpen}
-        onAccept={() => {
-          localStorage.setItem('mt_landing_consent', 'true');
-          setConsentOpen(false);
-          navigate('/register');
-        }}
-        onCancel={() => setConsentOpen(false)}
-      />
+      {consentOpen && (
+        <Suspense fallback={null}>
+          <ConsentCheckpointModal
+            open={consentOpen}
+            onAccept={() => {
+              localStorage.setItem('mt_landing_consent', 'true');
+              setConsentOpen(false);
+              navigate('/register');
+            }}
+            onCancel={() => setConsentOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Floating Scroll to Top Button */}
-      <AnimatePresence>
-        {showScrollTop && (
-          <motion.button
-            initial={{ opacity: 0, scale: 0.7, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.7, y: 8 }}
-            transition={{ duration: 0.2 }}
-            type="button"
-            onClick={scrollToTop}
-            aria-label="Scroll to top"
-            title="Scroll to top"
-            className="fixed bottom-16 right-4 z-[1000] inline-flex items-center justify-center w-9 h-9 rounded-full border border-border bg-background text-foreground shadow-md hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors cursor-pointer active:scale-95"
-          >
-            <ArrowUp size={16} />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={scrollToTop}
+          aria-label="Scroll to top"
+          title="Scroll to top"
+          className="fixed bottom-16 right-4 z-[1000] inline-flex items-center justify-center w-9 h-9 rounded-full border border-border bg-background text-foreground shadow-md hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all duration-200 cursor-pointer active:scale-95"
+        >
+          <ArrowUp size={16} />
+        </button>
+      )}
     </div>
   );
 }

@@ -64,7 +64,7 @@ const modalVariants = {
 };
 
 export default function Profile() {
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, updateUser } = useAuth();
 
   // Basic lists
   const [myLoans, setMyLoans] = useState([]);
@@ -123,6 +123,44 @@ export default function Profile() {
     fetchLoans();
     fetchOffers();
   }, [accessToken, user?.role]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    api.getProfile(accessToken)
+      .then((profile) => {
+        if (!active || !profile) return;
+        updateUser({
+          fullName: profile.fullName,
+          email: profile.email,
+          emailVerified: profile.emailVerified,
+          fullyVerified: Boolean(profile.email && profile.emailVerified),
+          phone: profile.phone,
+          phoneVerified: profile.phoneVerified,
+          role: profile.role,
+          identityVerified: profile.identityVerified,
+          idDocumentStatus: profile.verificationStatus,
+          idDocumentType: profile.idDocumentType,
+          idDocumentRejectionReason: profile.idDocumentRejectionReason,
+          avatarUrl: profile.avatarUrl,
+          address: profile.address,
+          city: profile.city,
+          state: profile.state,
+          location: profile.location,
+          createdAt: profile.createdAt,
+        });
+      })
+      .catch(() => {
+        // Keep existing AuthContext user if background sync fails
+      });
+    return () => { active = false; };
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!isLender && activeTab === 'offers') {
+      setActiveTab('loans');
+    }
+  }, [isLender, activeTab]);
 
   // Close loan request
   const handleCloseLoan = async (loanId) => {
@@ -243,10 +281,18 @@ export default function Profile() {
             </span>
           </div>
 
-          <div className="mt-3 md:mt-0 space-y-1 text-sm text-foreground/90 font-normal">
-            <p className="font-semibold text-foreground tracking-tight capitalize">
-              {user.fullName || 'Member Profile'}
-            </p>
+          <div className="mt-3 md:mt-0 space-y-1.5 text-sm text-foreground/90 font-normal">
+            <div className="flex flex-wrap gap-2 justify-center md:justify-start">
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${user.email && user.emailVerified ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'}`}>
+                {user.email ? (user.emailVerified ? 'Email Verified' : 'Email Unverified') : 'Email Not Added'}
+              </span>
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${user.phone && user.phoneVerified ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'}`}>
+                {user.phone ? (user.phoneVerified ? 'Phone Verified' : 'Phone Unverified') : 'Phone Not Added'}
+              </span>
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${user.identityVerified ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-muted text-muted-foreground border-border'}`}>
+                {user.identityVerified ? 'KYC Verified' : 'KYC Pending / Unverified'}
+              </span>
+            </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground justify-center md:justify-start">
               {(user.city || user.state) && (
                 <span className="inline-flex items-center gap-1">
@@ -759,12 +805,12 @@ function LoanRequestForm({ accessToken, loan, onCreated, onCancel, userRole }) {
 
   const [form, setForm] = useState({
     listingType: loan?.listingType || (userRole === 'lender' ? 'lend' : 'borrow'),
-    amount: loan?.amount || '',
+    amount: loan?.amount ?? '',
     category: loan?.category || 'personal',
     description: loan?.description || '',
     imageUrl: loan?.imageUrl || '',
-    interestRateHint: loan?.interestRateHint || '',
-    durationDays: loan?.durationDays || '',
+    interestRateHint: loan?.interestRateHint ?? '',
+    durationDays: loan?.durationDays ?? '',
     city: loan?.city || '',
     state: loan?.state || '',
   });
@@ -776,12 +822,12 @@ function LoanRequestForm({ accessToken, loan, onCreated, onCancel, userRole }) {
     if (loan) {
       setForm({
         listingType: loan.listingType || (userRole === 'lender' ? 'lend' : 'borrow'),
-        amount: loan.amount || '',
+        amount: loan.amount ?? '',
         category: loan.category || 'personal',
         description: loan.description || '',
         imageUrl: loan.imageUrl || '',
-        interestRateHint: loan.interestRateHint || '',
-        durationDays: loan.durationDays || '',
+        interestRateHint: loan.interestRateHint ?? '',
+        durationDays: loan.durationDays ?? '',
         city: loan.city || '',
         state: loan.state || '',
       });
@@ -792,6 +838,7 @@ function LoanRequestForm({ accessToken, loan, onCreated, onCancel, userRole }) {
 
   const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       setError('Product photo must be under 5MB');
@@ -817,16 +864,25 @@ function LoanRequestForm({ accessToken, loan, onCreated, onCancel, userRole }) {
     setSubmitting(true);
     setError('');
     try {
+      const hasRate =
+        form.interestRateHint !== '' &&
+        form.interestRateHint !== null &&
+        form.interestRateHint !== undefined;
+      const hasDuration =
+        form.durationDays !== '' &&
+        form.durationDays !== null &&
+        form.durationDays !== undefined;
+
       const payload = {
         listingType: form.listingType,
         amount: Number(form.amount),
         category: form.category,
         description: form.description.trim(),
-        imageUrl: form.imageUrl || undefined,
-        interestRateHint: form.interestRateHint ? Number(form.interestRateHint) : undefined,
-        durationDays: form.durationDays ? Number(form.durationDays) : undefined,
-        city: form.city.trim() || undefined,
-        state: form.state.trim() || undefined,
+        imageUrl: isEditing ? (form.imageUrl || '') : (form.imageUrl || undefined),
+        interestRateHint: hasRate ? Number(form.interestRateHint) : undefined,
+        durationDays: hasDuration ? Number(form.durationDays) : undefined,
+        city: isEditing ? form.city.trim() : (form.city.trim() || undefined),
+        state: isEditing ? form.state.trim() : (form.state.trim() || undefined),
       };
 
       let result;

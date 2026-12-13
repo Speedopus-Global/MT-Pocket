@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { connectChatSocket, disconnectChatSocket } from '../lib/Socket';
 
 const AuthContext = createContext(null);
 
@@ -8,6 +7,7 @@ export function AuthProvider({ children }) {
   const [accessToken, setAccessToken] = useState(null);
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const socketLoadedRef = useRef(false);
 
   // 1. Initial Load Refresh
   useEffect(() => {
@@ -23,13 +23,22 @@ export function AuthProvider({ children }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  // 2. Socket Connection Management
+  // 2. Socket Connection Management (loaded lazily so public routes skip socket.io-client)
   useEffect(() => {
+    let active = true;
     if (!accessToken) {
-      disconnectChatSocket();
+      if (socketLoadedRef.current) {
+        import('../lib/Socket').then(({ disconnectChatSocket }) => disconnectChatSocket());
+      }
       return;
     }
-    connectChatSocket(accessToken);
+    socketLoadedRef.current = true;
+    import('../lib/Socket').then(({ connectChatSocket }) => {
+      if (active) connectChatSocket(accessToken);
+    });
+    return () => {
+      active = false;
+    };
     // Do NOT disconnect on cleanup — the socket should persist across
     // re-renders and navigation. It's only disconnected on logout (above).
   }, [accessToken]);

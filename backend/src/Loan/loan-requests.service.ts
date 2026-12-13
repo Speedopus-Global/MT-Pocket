@@ -108,8 +108,8 @@ export class LoanRequestsService implements OnModuleInit {
     if (dto.amount)      req.amount      = dto.amount;
     if (dto.category)    req.category    = dto.category as any;
     if (dto.description) req.description = dto.description;
-    if (dto.city)        req.city        = dto.city;
-    if (dto.state)       req.state       = dto.state;
+    if (dto.city !== undefined)  req.city  = dto.city.trim() || null;
+    if (dto.state !== undefined) req.state = dto.state.trim() || null;
     if (dto.interestRateHint !== undefined) req.interestRateHint = dto.interestRateHint;
     if (dto.durationDays     !== undefined) req.durationDays     = dto.durationDays;
     if (dto.imageUrl !== undefined) {
@@ -335,20 +335,11 @@ export class LoanRequestsService implements OnModuleInit {
   async search(dto: SearchLoanRequestsDto, requesterId?: string) {
     const page    = dto.page    ?? 1;
     const limit   = Math.min(dto.limit ?? 20, 50);
-    const radiusM = (dto.radiusKm ?? DEFAULT_RADIUS_KM) * 1000;
 
     const filter: Record<string, any> = { status: 'open' };
 
     if (dto.listingType) {
-      if (dto.listingType === 'borrow') {
-        filter.$or = [
-          { listingType: 'borrow' },
-          { listingType: { $exists: false } },
-          { listingType: null },
-        ];
-      } else {
-        filter.listingType = dto.listingType;
-      }
+      filter.listingType = dto.listingType;
     }
     if (dto.category) filter.category = dto.category;
 
@@ -363,12 +354,13 @@ export class LoanRequestsService implements OnModuleInit {
       filter.$text = { $search: dto.keyword };
     }
 
-    // Radius filter — only when both coords are given
+    // Radius filter — use $geoWithin/$centerSphere so countDocuments() and $text
+    // queries remain compatible on MongoDB (unlike $near, which fails countDocuments).
     if (dto.latitude !== undefined && dto.longitude !== undefined) {
+      const radiusRadians = (dto.radiusKm ?? DEFAULT_RADIUS_KM) / 6378.1;
       filter.location = {
-        $near: {
-          $geometry:    { type: 'Point', coordinates: [dto.longitude, dto.latitude] },
-          $maxDistance: radiusM,
+        $geoWithin: {
+          $centerSphere: [[dto.longitude, dto.latitude], radiusRadians],
         },
       };
     }
@@ -404,6 +396,20 @@ export class LoanRequestsService implements OnModuleInit {
       // Same 404 as "doesn't exist" — don't leak that a block relationship
       // exists by returning a different error for this case.
       if (blocked) throw new NotFoundException('Loan request not found');
+    }
+
+    // Only the listing owner should see all offers; other logged-in users see
+    // at most their own offer, and unauthenticated callers see none.
+    const ownerId = (req.borrowerId as any)?._id?.toString?.() ?? req.borrowerId?.toString?.();
+    if (!requesterId) {
+      const { offers: _omitted, ...publicReq } = req as any;
+      return publicReq;
+    }
+    if (ownerId !== requesterId && Array.isArray((req as any).offers)) {
+      return {
+        ...req,
+        offers: (req as any).offers.filter((o: any) => o.lenderId?.toString?.() === requesterId),
+      };
     }
 
     return req;

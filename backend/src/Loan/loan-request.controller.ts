@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { LoanRequestsService } from './loan-requests.service';
 import { CreateLoanRequestDto, SearchLoanRequestsDto, SendOfferDto } from './dto/loan-request.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
@@ -16,8 +16,18 @@ export class LoanRequestsController {
   // results server-side instead of relying on the frontend to hide them.
   @UseGuards(OptionalJwtAccessGuard)
   @Get('search')
-  search(@Req() req: Request, @Query() query: SearchLoanRequestsDto) {
+  search(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Query() query: SearchLoanRequestsDto,
+  ) {
     const requesterId = (req.user as any)?.sub;
+    if (!requesterId) {
+      // Safe CDN caching window for non-personalized public marketplace listings
+      res?.setHeader?.('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    } else {
+      res?.setHeader?.('Cache-Control', 'private, no-store');
+    }
     return this.loanService.search(query, requesterId);
   }
 
