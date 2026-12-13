@@ -5,7 +5,7 @@
 
 import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, Loader2, ArrowLeft, KeyRound, Lock, Smartphone, AlertCircle, Ban } from 'lucide-react';
+import { ShieldCheck, Loader2, ArrowLeft, KeyRound, Lock, Smartphone, AlertCircle, Ban, Eye, EyeOff } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert';
 import { api } from '../lib/api';
 import { sendPhoneOtp, verifyPhoneOtpAndGetToken } from '../lib/firebase';
@@ -26,6 +26,7 @@ export default function Login() {
   const [loginMode, setLoginMode]       = useState('password'); // 'password' | 'otp'
   const [identifier, setIdentifier]     = useState(''); // phone or email
   const [password, setPassword]         = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   
   // OTP login states
   const [otpStep, setOtpStep]           = useState('request'); // 'request' | 'verify'
@@ -36,6 +37,7 @@ export default function Login() {
   const [forgotStep, setForgotStep]     = useState('request'); // 'request' | 'reset'
   const [forgotOtp, setForgotOtp]       = useState('');
   const [newPassword, setNewPassword]   = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError]               = useState('');
@@ -51,9 +53,11 @@ export default function Login() {
     setOtp('');
     setOtpStep('request');
     setPassword('');
+    setShowPassword(false);
     setForgotStep('request');
     setForgotOtp('');
     setNewPassword('');
+    setShowNewPassword(false);
   };
 
   const redirectAfterLogin = (user) => {
@@ -337,15 +341,25 @@ export default function Login() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="forgot-new-password" className="text-sm font-medium text-foreground">Create new password</label>
-                    <input
-                      id="forgot-new-password"
-                      type="password"
-                      required
-                      placeholder="Enter new password (min 6 characters)"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="form-input"
-                    />
+                    <div className="relative">
+                      <input
+                        id="forgot-new-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        placeholder="Enter new password (min 6 characters)"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="form-input !pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((v) => !v)}
+                        aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
                   </div>
                   <PrimaryButton isSubmitting={isSubmitting} label="Reset Password" />
                   <button
@@ -386,15 +400,25 @@ export default function Login() {
                     Forgot password?
                   </button>
                 </div>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  placeholder="Enter your account password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="form-input"
-                />
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Enter your account password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="form-input !pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
               <PrimaryButton isSubmitting={isSubmitting} label="Log in" />
               
