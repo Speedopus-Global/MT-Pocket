@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import { sendPhoneOtp, verifyPhoneOtpAndGetToken } from '../lib/firebase';
+import { sendPhoneOtp, verifyPhoneOtpAndGetToken, formatToE164 } from '../lib/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mail,
@@ -216,9 +216,10 @@ export default function Settings() {
         address: updated.address,
         location: updated.location,
       });
+      if (updated.phone !== undefined) setPhone(updated.phone || '');
       setSuccess('Profile updated successfully!');
       if (email !== user.email) setEmailStep('idle');
-      if (phone !== user.phone) setPhoneStep('idle');
+      if (formatToE164(phone) !== formatToE164(user.phone)) setPhoneStep('idle');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -325,6 +326,7 @@ export default function Settings() {
       );
       const result = await api.verifyPhoneFirebase(firebaseIdToken, accessToken);
       updateUser({ phoneVerified: result.phoneVerified, phone: result.phone });
+      if (result.phone) setPhone(result.phone);
       setSuccess('Phone number verified successfully!');
       setPhoneStep('idle');
       setPhoneOtp('');
@@ -702,7 +704,7 @@ function GeneralSettingsPage({
                       className={inputClass}
                     />
                   </div>
-                  {phone && phone.trim() !== (user?.phone || '').trim() && (
+                  {phone && formatToE164(phone) !== formatToE164(user?.phone) && (
                     <InfoBanner variant="info" dismissible={false} className="mt-2 !py-2 !px-3 !text-xs">
                       We'll need to verify your new phone number before it shows as verified.
                     </InfoBanner>

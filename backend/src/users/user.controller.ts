@@ -7,6 +7,17 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 
+function normalizePhoneE164(phone?: string | null): string {
+  if (!phone) return '';
+  let clean = String(phone).trim().replace(/[\s\-()]/g, '');
+  if (!clean) return '';
+  if (clean.startsWith('+')) return clean;
+  if (clean.startsWith('0')) clean = clean.substring(1);
+  if (/^\d{10}$/.test(clean)) return `+91${clean}`;
+  if (/^91\d{10}$/.test(clean)) return `+${clean}`;
+  return `+${clean}`;
+}
+
 // NOTE: profile viewing (GET /:id/public) is intentionally behind
 // JwtAccessGuard, not OptionalJwtAccessGuard. Loan-request browsing stays
 // public per the roadmap ("no login required to browse"), but *viewing a
@@ -52,25 +63,30 @@ export class UserController {
     if (dto.city !== undefined) updateData.city = dto.city;
     if (dto.state !== undefined) updateData.state = dto.state;
 
+    const existingUser =
+      dto.email !== undefined || dto.phone !== undefined
+        ? await this.usersService.findById(userId)
+        : null;
+
     // ── EMAIL: only touch if the value is actually changing ──────────────
     // Root cause fix for the "always asks for email" bug: previously the
     // controller reset emailVerified any time the dto contained an email
     // field, even if it was the same value. Now we compare first — if
     // it's the same address, ignore it entirely.
     if (dto.email !== undefined) {
-      const user = await this.usersService.findById(userId);
-      if (user && dto.email !== user.email) {
+      if (existingUser && dto.email !== existingUser.email) {
         updateData.email = dto.email;
         updateData.emailVerified = false; // reset only on actual change
       }
       // if dto.email === user.email, we do nothing — verified status preserved
     }
 
-    // ── PHONE: only touch if the value is actually changing ──────────────
+    // ── PHONE: compare normalized E.164 so "9155578993" === "+919155578993"
     if (dto.phone !== undefined) {
-      const user = await this.usersService.findById(userId);
-      if (user && dto.phone !== user.phone) {
-        updateData.phone = dto.phone;
+      const normalizedIncoming = normalizePhoneE164(dto.phone);
+      const normalizedExisting = normalizePhoneE164(existingUser?.phone);
+      if (existingUser && normalizedIncoming !== normalizedExisting) {
+        updateData.phone = normalizedIncoming;
         updateData.phoneVerified = false; // reset only on actual change
       }
     }
