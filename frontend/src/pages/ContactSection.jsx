@@ -37,6 +37,10 @@ function DottedWorldMapWithPin() {
         <img
           src={`data:image/svg+xml;utf8,${encodeURIComponent(svgMap)}`}
           alt="World Map"
+          width={1056}
+          height={503}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-contain [mask-image:linear-gradient(to_bottom,transparent,white_15%,white_85%,transparent)]"
           draggable={false}
         />

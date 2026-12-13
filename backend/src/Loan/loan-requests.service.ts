@@ -8,10 +8,13 @@ import { NotificationsService } from '../notifications/notifications.service'; /
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 
 const DEFAULT_RADIUS_KM = 25;
+const PUBLIC_SEARCH_CACHE_TTL_MS = 15_000;
+const PUBLIC_SEARCH_CACHE_MAX_KEYS = 100;
 
 @Injectable()
 export class LoanRequestsService implements OnModuleInit {
   private readonly logger = new Logger(LoanRequestsService.name);
+  private readonly publicSearchCache = new Map<string, { expiresAt: number; payload: any }>();
 
   constructor(
     @InjectModel(LoanRequest.name) private loanModel: Model<LoanRequestDocument>,
@@ -86,7 +89,9 @@ export class LoanRequestsService implements OnModuleInit {
       doc.location = { type: 'Point', coordinates: [dto.longitude, dto.latitude] };
     }
 
-    return this.loanModel.create(doc);
+    const created = await this.loanModel.create(doc);
+    this.invalidatePublicSearchCache();
+    return created;
   }
 
   // ── Borrower / Lender: edit own listing ──────────────────────────────────
@@ -131,7 +136,9 @@ export class LoanRequestsService implements OnModuleInit {
 
     // Editing content doesn't change status, so no statusHistory entry here —
     // the timeline only logs state transitions, not content edits.
-    return req.save();
+    const saved = await req.save();
+    this.invalidatePublicSearchCache();
+    return saved;
   }
 
   // ── Borrower: close / cancel own request ──────────────────────────────────
@@ -146,7 +153,9 @@ export class LoanRequestsService implements OnModuleInit {
       changedBy: new Types.ObjectId(borrowerId),
       note: null,
     } as any);
-    return req.save();
+    const saved = await req.save();
+    this.invalidatePublicSearchCache();
+    return saved;
   }
 
   // ── Borrower: my requests ─────────────────────────────────────────────────
@@ -228,6 +237,7 @@ export class LoanRequestsService implements OnModuleInit {
     } as any);
 
     const saved = await req.save();
+    this.invalidatePublicSearchCache();
 
     await this.notificationsService.create(
       offer.lenderId.toString(),
@@ -258,6 +268,7 @@ export class LoanRequestsService implements OnModuleInit {
     offer.status = 'rejected';
 
     const saved = await req.save();
+    this.invalidatePublicSearchCache();
 
     await this.notificationsService.create(
       offer.lenderId.toString(),
@@ -284,6 +295,7 @@ export class LoanRequestsService implements OnModuleInit {
     offer.status = 'withdrawn';
 
     const saved = await req.save();
+    this.invalidatePublicSearchCache();
 
     await this.notificationsService.create(
       req.borrowerId.toString(),
@@ -327,14 +339,50 @@ export class LoanRequestsService implements OnModuleInit {
     );
   }
 
+  public invalidatePublicSearchCache(): void {
+    this.publicSearchCache.clear();
+  }
+
+  private buildPublicSearchCacheKey(dto: SearchLoanRequestsDto, page: number, limit: number): string {
+    return JSON.stringify({
+      listingType: dto.listingType ?? '',
+      category: dto.category ?? '',
+      keyword: dto.keyword?.trim() ?? '',
+      page,
+      limit,
+      latitude: dto.latitude ?? null,
+      longitude: dto.longitude ?? null,
+      radiusKm:
+        dto.latitude !== undefined && dto.longitude !== undefined
+          ? (dto.radiusKm ?? DEFAULT_RADIUS_KM)
+          : null,
+    });
+  }
+
   // ── Search: keyword + category + radius (2.6) ────────────────────────────
   // requesterId is optional — search() is a public route. When present
   // (the caller sent a valid access token), we exclude borrowers who are
   // blocked either way, so a logged-in-but-blocked relationship can't see
   // each other's listings even by hitting the API directly.
-  async search(dto: SearchLoanRequestsDto, requesterId?: string) {
+  async search(
+    dto: SearchLoanRequestsDto,
+    requesterId?: string,
+    options?: { bypassCache?: boolean },
+  ) {
     const page    = dto.page    ?? 1;
     const limit   = Math.min(dto.limit ?? 20, 50);
+    const canUsePublicCache = !requesterId && !options?.bypassCache;
+    const cacheKey = canUsePublicCache ? this.buildPublicSearchCacheKey(dto, page, limit) : '';
+
+    if (canUsePublicCache) {
+      const cached = this.publicSearchCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.payload;
+      }
+      if (cached) {
+        this.publicSearchCache.delete(cacheKey);
+      }
+    }
 
     const filter: Record<string, any> = { status: 'open' };
 
@@ -365,19 +413,34 @@ export class LoanRequestsService implements OnModuleInit {
       };
     }
 
-    const [results, total] = await Promise.all([
-      this.loanModel
-        .find(filter)
-        .select('-offers') // don't leak offer details in list view
-        .populate('borrowerId', 'fullName identityVerified avatarUrl city state')
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      this.loanModel.countDocuments(filter),
-    ]);
+    const results = await this.loanModel
+      .find(filter)
+      .select('-offers') // don't leak offer details in list view
+      .populate('borrowerId', 'fullName identityVerified avatarUrl city state')
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean();
 
-    return { results, total, page, limit, pages: Math.ceil(total / limit) };
+    const total =
+      page === 1 && results.length < limit
+        ? results.length
+        : await this.loanModel.countDocuments(filter);
+
+    const payload = { results, total, page, limit, pages: Math.ceil(total / limit) };
+
+    if (canUsePublicCache) {
+      if (this.publicSearchCache.size >= PUBLIC_SEARCH_CACHE_MAX_KEYS) {
+        const oldestKey = this.publicSearchCache.keys().next().value;
+        if (oldestKey !== undefined) this.publicSearchCache.delete(oldestKey);
+      }
+      this.publicSearchCache.set(cacheKey, {
+        expiresAt: Date.now() + PUBLIC_SEARCH_CACHE_TTL_MS,
+        payload,
+      });
+    }
+
+    return payload;
   }
 
   // ── Get single request (public) ───────────────────────────────────────────

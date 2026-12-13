@@ -249,7 +249,7 @@ const PillNav = ({
               background: 'var(--base, #000)'
             }}
           >
-            <img src={logo} alt={logoAlt} ref={logoImgRef} className="w-full h-full object-cover block" />
+            <img src={logo} alt={logoAlt} ref={logoImgRef} width={42} height={42} decoding="async" className="w-full h-full object-cover block" />
           </Link>
         ) : (
           <a
@@ -266,7 +266,7 @@ const PillNav = ({
               background: 'var(--base, #000)'
             }}
           >
-            <img src={logo} alt={logoAlt} ref={logoImgRef} className="w-full h-full object-cover block" />
+            <img src={logo} alt={logoAlt} ref={logoImgRef} width={42} height={42} decoding="async" className="w-full h-full object-cover block" />
           </a>
         )}
 

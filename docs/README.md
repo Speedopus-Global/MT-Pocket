@@ -30,6 +30,6 @@ Welcome to the MT Pocket technical handbook. Start at step 1 below and follow in
 
 | Guide | What It Covers |
 |---|---|
-| **[Deployment Guide](./DEPLOYMENT_GUIDE.md)** | Step-by-step release instructions for Vercel, Render, Cloudflare DNS/TLS/Cache Rules, and MongoDB Atlas production security. |
+| **[Deployment Guide](./DEPLOYMENT_GUIDE.md)** | Step-by-step release instructions for Vercel, Render, domain DNS, safe API caching, and MongoDB Atlas production security. |
 | **[Troubleshooting Guide](./TROUBLESHOOTING.md)** | Real codebase issues & solutions (`auth/captcha-check-failed`, `E11000`, CORS, Render cold starts, loopback IP, Jest/OneDrive). |
 | **[Contributing Guide](./CONTRIBUTING.md)** | Coding conventions, build/lint/test commands, high-risk files not to break, and PR checklist. |

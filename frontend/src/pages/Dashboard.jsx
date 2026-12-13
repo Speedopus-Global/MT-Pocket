@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../lib/api';
+import { optimizeCloudinaryUrl } from '../lib/utils';
 import MessageButton from '../components/ui/MessageButton';
 import NotificationDrawer from '../components/notifications/NotificationDrawer';
 import OfferAcceptDialog from '../components/ui/OfferAcceptDialog';
@@ -348,8 +349,10 @@ export default function Dashboard() {
                             title="Click to view full size"
                           >
                             <img
-                              src={o.imageUrl}
+                              src={optimizeCloudinaryUrl(o.imageUrl, 600)}
                               alt="Product / Collateral"
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover"
                             />
                             <span className="absolute bottom-1.5 left-1.5 bg-background/85 backdrop-blur-xs text-[9px] font-bold px-1.5 py-0.5 rounded border border-border/60 text-foreground flex items-center gap-1">
@@ -467,8 +470,10 @@ export default function Dashboard() {
                             title="Click to view full size"
                           >
                             <img
-                              src={o.loanRequest.imageUrl}
+                              src={optimizeCloudinaryUrl(o.loanRequest.imageUrl, 600)}
                               alt="Product / Collateral"
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover"
                             />
                             <span className="absolute bottom-1.5 left-1.5 bg-background/85 backdrop-blur-xs text-[9px] font-bold px-1.5 py-0.5 rounded border border-border/60 text-foreground flex items-center gap-1">
@@ -764,7 +769,15 @@ function ProfilePreviewModal({ context, onClose, accessToken }) {
               <div className="flex items-center gap-3.5">
                 <div className={`w-14 h-14 rounded-xl overflow-hidden border-2 flex items-center justify-center ${profile.identityVerified ? 'border-emerald-500' : 'border-border'}`}>
                   {profile.avatarUrl ? (
-                    <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    <img
+                      src={optimizeCloudinaryUrl(profile.avatarUrl, 128)}
+                      alt="Avatar"
+                      width={56}
+                      height={56}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <div className="w-full h-full bg-primary/10 text-primary font-bold flex items-center justify-center text-lg">
                       {profile.fullName ? profile.fullName[0].toUpperCase() : '?'}

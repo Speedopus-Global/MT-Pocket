@@ -6,7 +6,8 @@ import { api } from '../lib/api';
 import LoginPromptModal from '../components/ui/LoginPromptModal';
 import InfoBanner from '../components/ui/InfoBanner';
 import { VerificationBanner, useVerificationBanner } from '../components/VerificationBanner';
-const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto/v1787051288/logo_pvvfwz.png';
+import { optimizeCloudinaryUrl } from '../lib/utils';
+const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto,w_128/v1787051288/logo_pvvfwz.png';
 import { CanvasText } from '@/components/ui/canvas-text';
 import { UserAvatarMarquee } from '@/components/ui/user-avatar-marquee';
 import {
@@ -958,8 +959,10 @@ function LoanItem({
             title="Click to view full size"
           >
             <img
-              src={loan.imageUrl}
+              src={optimizeCloudinaryUrl(loan.imageUrl, 720)}
               alt="Product / Collateral"
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
             <span className="absolute bottom-2 left-2 bg-background/85 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-md border border-border/60 text-foreground flex items-center gap-1 shadow-2xs">
@@ -985,8 +988,12 @@ function LoanItem({
               <div className="relative">
                 {loan.borrowerId.avatarUrl ? (
                   <img
-                    src={loan.borrowerId.avatarUrl}
+                    src={optimizeCloudinaryUrl(loan.borrowerId.avatarUrl, 96)}
                     alt={loan.borrowerId.fullName || 'Member'}
+                    width={36}
+                    height={36}
+                    loading="lazy"
+                    decoding="async"
                     className="w-9 h-9 rounded-full object-cover ring-2 ring-primary/20 group-hover/borrower:ring-primary/60 transition-all"
                   />
                 ) : (
@@ -1179,8 +1186,10 @@ function OfferForm({ loan, accessToken, onSent, onPhotoClick }) {
             title="Click to view full size"
           >
             <img
-              src={loan.imageUrl}
+              src={optimizeCloudinaryUrl(loan.imageUrl, 600)}
               alt="Product / Collateral"
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-300"
             />
             <span className="absolute bottom-1.5 left-1.5 bg-background/85 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-md border border-border/60 text-foreground flex items-center gap-1 shadow-2xs">
@@ -1511,7 +1520,15 @@ function MarketplaceProfileModal({ userId, onClose, accessToken }) {
               <div className="flex items-center gap-3.5">
                 <div className={`w-14 h-14 rounded-2xl overflow-hidden border-2 flex items-center justify-center ${profile.identityVerified ? 'border-emerald-500' : 'border-border'}`}>
                   {profile.avatarUrl ? (
-                    <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    <img
+                      src={optimizeCloudinaryUrl(profile.avatarUrl, 128)}
+                      alt="Avatar"
+                      width={56}
+                      height={56}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <div className="w-full h-full bg-primary/10 text-primary font-bold flex items-center justify-center text-lg">
                       {profile.fullName ? profile.fullName[0].toUpperCase() : '?'}
@@ -1720,8 +1737,10 @@ function InquiryModal({ loan, accessToken, onClose, onSent, onPhotoClick }) {
               title="Click to view full size"
             >
               <img
-                src={loan.imageUrl}
+                src={optimizeCloudinaryUrl(loan.imageUrl, 600)}
                 alt="Product / Collateral"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-300"
               />
               <span className="absolute bottom-1.5 left-1.5 bg-background/85 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-md border border-border/60 text-foreground flex items-center gap-1 shadow-2xs">

@@ -6,6 +6,7 @@ import {
   ShieldAlert, X, UserX,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { optimizeCloudinaryUrl } from '../lib/utils';
 import { useAuth } from '../context/AuthContext';
 import LoginPromptModal from '../components/ui/LoginPromptModal';
 
@@ -108,8 +109,11 @@ export default function UserProfile() {
           <div className="flex items-center gap-4">
             {profile.avatarUrl ? (
               <img
-                src={profile.avatarUrl}
+                src={optimizeCloudinaryUrl(profile.avatarUrl, 160)}
                 alt={profile.fullName || 'User avatar'}
+                width={64}
+                height={64}
+                decoding="async"
                 className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-border"
               />
             ) : (

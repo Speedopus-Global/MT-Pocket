@@ -45,6 +45,8 @@ export default function WorldMap({
         alt="world map"
         height="495"
         width="1056"
+        loading="lazy"
+        decoding="async"
         draggable={false}
       />
       <svg

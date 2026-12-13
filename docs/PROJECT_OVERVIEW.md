@@ -38,7 +38,7 @@ MT Pocket is a full-stack **peer-to-peer (P2P) lending marketplace and community
 | **Email** | Resend REST API (`https://api.resend.com/emails`) via native `fetch` | `backend/src/common/email/email.service.ts` |
 | **Media Storage / CDN** | Cloudinary (`v2` SDK) — public images & private `authenticated` KYC files | `backend/src/cloudinary/cloudinary.service.ts` |
 | **SMS (Legacy / Optional)** | `SmsService` (MSG91 Flow API) exists in `backend/src/common/sms/sms.service.ts`, **unused by current controllers** (`AuthModule` uses `FirebaseAdminService` + `EmailService`) | `backend/src/common/sms/sms.service.ts` |
-| **Hosting & Edge** | Vercel (Frontend SPA) + Render (Backend Node service) + Cloudflare (DNS, TLS, CDN proxy) | `frontend/vercel.json`, external hosting |
+| **Hosting & Edge** | Vercel (Frontend SPA Edge) + Render (Backend Node service) | `frontend/vercel.json`, external hosting |
 
 ---
 
@@ -48,14 +48,13 @@ MT Pocket is a full-stack **peer-to-peer (P2P) lending marketplace and community
 flowchart LR
   Browser["Browser (React + Vite SPA)<br/>www.mtpocket.in (Vercel Edge)"]
   FirebaseClient["Firebase Auth + reCAPTCHA<br/>(Client Phone OTP)"]
-  Cloudflare["Cloudflare Proxy / DNS<br/>api.mtpocket.in"]
-  NestAPI["NestJS Backend + Socket.IO<br/>(Render)"]
+  NestAPI["NestJS Backend + Socket.IO<br/>api.mtpocket.in (Render)"]
   Atlas["MongoDB Atlas<br/>(Users, Loans, Chat, KYC, Audit)"]
   FirebaseAdmin["Firebase Admin SDK<br/>(ID Token Verification)"]
-  Cloudinary["Cloudinary<br/>(Public Media + Private KYC)"]
+  Cloudinary["Cloudinary CDN<br/>(Public Media + Private KYC)"]
   Resend["Resend API<br/>(OTP, KYC & Support Emails)"]
 
-  Browser -- "REST (/api/*) + WS (/chat)" --> Cloudflare --> NestAPI
+  Browser -- "REST (/api/*) + WS (/chat)" --> NestAPI
   Browser -- "Phone OTP + reCAPTCHA" --> FirebaseClient
   Browser -- "Asset CDN Reads" --> Cloudinary
   NestAPI -- "Mongoose Queries + 2dsphere" --> Atlas

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { optimizeCloudinaryUrl } from '../lib/utils';
 import { connectChatSocket, getChatSocket } from '../lib/Socket';
 import {
   Send, Loader2, Check, CheckCheck, RefreshCw, MessageCircle, ChevronLeft,
@@ -966,8 +967,10 @@ export default function Chat({ initialConversationId = null }) {
                             {m.mediaUrl && m.mediaType === 'image' && (
                               <div className="mb-2 overflow-hidden rounded-xl bg-black/10">
                                 <img
-                                  src={m.mediaUrl}
+                                  src={optimizeCloudinaryUrl(m.mediaUrl, 800)}
                                   alt="Attachment"
+                                  loading="lazy"
+                                  decoding="async"
                                   onClick={() => setPreviewImage(m.mediaUrl)}
                                   className="max-h-72 w-full object-cover rounded-xl cursor-pointer hover:opacity-95 transition-opacity"
                                 />

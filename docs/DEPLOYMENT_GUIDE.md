@@ -1,10 +1,11 @@
-# Deployment Guide (Vercel, Render, Cloudflare & MongoDB Atlas)
+# Deployment Guide (Vercel, Render & MongoDB Atlas)
 
-In production, MT Pocket runs across four external infrastructure platforms:
+In production, MT Pocket runs across the following active services:
 - **Frontend SPA:** Vercel (`https://www.mtpocket.in`)
 - **Backend API & Socket.IO Server:** Render (`https://api.mtpocket.in`)
-- **DNS, Proxy, TLS & Edge Caching:** Cloudflare
 - **Database:** MongoDB Atlas
+- **Media & CDN:** Cloudinary
+- **Auth & Email:** Firebase Authentication + Resend
 
 ---
 
@@ -52,19 +53,17 @@ In production, MT Pocket runs across four external infrastructure platforms:
 
 ---
 
-## 3. Cloudflare — DNS, TLS & Edge Caching
+## 3. Custom Domains, DNS & Application-Level Public Caching
 
-1. **DNS Records:**
-   - Point `api.mtpocket.in` (`CNAME` or `A`/`AAAA`) to your Render custom domain target with **Proxy enabled (orange cloud)** if using Cloudflare edge TLS/DDoS protection.
-   - Ensure Resend verification `TXT`/`MX` records stay **DNS Only (grey cloud)** so email authentication passes cleanly.
-   - For `www.mtpocket.in` on Vercel, follow Vercel's recommended `CNAME` (`cname.vercel-dns.com`) configuration (typically **DNS Only** if Vercel manages Let's Encrypt certs, or Cloudflare Full (Strict) TLS—`Needs confirmation` in your active Cloudflare zone config).
-2. **SSL/TLS Mode:** Set Cloudflare SSL/TLS to **Full (strict)** so traffic between Cloudflare and Render/Vercel origins stays encrypted and redirect loops don't occur.
-3. **Safe API Caching Behavior:**
-   - By default, Cloudflare treats JSON API endpoints (`api.mtpocket.in/api/*`) as **`cf-cache-status: DYNAMIC` (0% cached)** unless configured otherwise.
-   - `LoanRequestsController.search()` now emits:
-     - `Cache-Control: public, max-age=15, stale-while-revalidate=30` **only when unauthenticated (`!requesterId`)**
-     - `Cache-Control: private, no-store` **when authenticated** (because authenticated search filters out caller-specific blocked users)
-   - **Safe Cloudflare Cache Rule (if enabling API caching):** Cache `GET /api/loan-requests/search*` *only when* both `Authorization` header and `mtp_refresh` cookie are absent, respecting Origin `Cache-Control`. **NEVER cache `/api/auth/*`, `/api/users/*`, `/api/chat/*`, `/api/verification/*`, `/api/admin/*`, or any authenticated requests!**
+1. **Custom Domain DNS:**
+   - Point `www.mtpocket.in` (`CNAME`) to Vercel (`cname.vercel-dns.com`) using your domain registrar's DNS dashboard so Vercel manages TLS certificates and global static edge caching automatically.
+   - Point `api.mtpocket.in` (`CNAME` or `A`) directly to your Render custom domain target using your registrar's DNS dashboard (`Needs confirmation` for your specific registrar records).
+2. **Safe Application-Level Search Caching (`GET /api/loan-requests/search`):**
+   - Because MT Pocket does not use a separate third-party API reverse proxy/CDN layer, `LoanRequestsService.search()` implements a bounded **15-second in-memory public cache** (`max 100 keys`) inside NestJS, paired with strict HTTP cache headers in `LoanRequestsController.search()`:
+     - When completely unauthenticated (no JWT `user`, no `Authorization` header, and no `mtp_refresh` cookie): sets `Cache-Control: public, max-age=15, stale-while-revalidate=30` and serves identical anonymous search parameters from the in-memory cache.
+     - When any auth signal is present (`requesterId`, `Authorization`, or `mtp_refresh` cookie): bypasses the public cache completely and returns `Cache-Control: private, no-store` so blocked-user filtering and personalized data never cross user boundaries.
+     - Cache entries are cleared immediately on `create`, `update`, `changeStatus`, and `acceptOffer` mutations.
+   - **Never cache `/api/auth/*`, `/api/users/*`, `/api/chat/*`, `/api/verification/*`, `/api/admin/*`, or any authenticated requests!**
 
 ---
 

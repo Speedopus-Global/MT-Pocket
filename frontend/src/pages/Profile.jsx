@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { optimizeCloudinaryUrl } from '../lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { VerificationBanner, useVerificationBanner } from '../components/VerificationBanner';
 import {
@@ -227,7 +228,14 @@ export default function Profile() {
           <div className={`rounded-full p-[3.5px] flex items-center justify-center ${user.identityVerified ? 'bg-gradient-to-tr from-primary via-emerald-500 to-accent' : 'bg-muted border border-border'}`}>
             <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden border-4 border-sidebar bg-card flex items-center justify-center">
               {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                <img
+                  src={optimizeCloudinaryUrl(user.avatarUrl, 256)}
+                  alt="Avatar"
+                  width={128}
+                  height={128}
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
               ) : (
                 <div className="w-full h-full bg-primary/10 text-primary font-bold flex items-center justify-center text-4xl">
                   {user.fullName ? user.fullName[0].toUpperCase() : 'U'}
@@ -462,8 +470,10 @@ export default function Profile() {
                             title="Click to view full size"
                           >
                             <img
-                              src={loan.imageUrl}
+                              src={optimizeCloudinaryUrl(loan.imageUrl, 720)}
                               alt="Product / Collateral"
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                             <span className="absolute bottom-2 left-2 bg-background/85 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-md border border-border/60 text-foreground flex items-center gap-1 shadow-2xs">

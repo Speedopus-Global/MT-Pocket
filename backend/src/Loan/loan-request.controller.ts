@@ -21,14 +21,18 @@ export class LoanRequestsController {
     @Res({ passthrough: true }) res: Response,
     @Query() query: SearchLoanRequestsDto,
   ) {
-    const requesterId = (req.user as any)?.sub;
-    if (!requesterId) {
-      // Safe CDN caching window for non-personalized public marketplace listings
-      res?.setHeader?.('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
-    } else {
+    const requesterId = (req?.user as any)?.sub;
+    const hasAuthHeader = Boolean(req?.headers?.authorization);
+    const hasRefreshCookie = Boolean((req as any)?.cookies?.mtp_refresh);
+    const isPrivateRequest = Boolean(requesterId || hasAuthHeader || hasRefreshCookie);
+
+    if (isPrivateRequest) {
       res?.setHeader?.('Cache-Control', 'private, no-store');
+      return this.loanService.search(query, requesterId, { bypassCache: true });
     }
-    return this.loanService.search(query, requesterId);
+
+    res?.setHeader?.('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    return this.loanService.search(query, undefined);
   }
 
   // ── Borrower: manage own requests ────────────────────────────────────────

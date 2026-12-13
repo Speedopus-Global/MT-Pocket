@@ -13,6 +13,7 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import MtPocketLogo from '../ui/MtPocketLogo';
+import { optimizeCloudinaryUrl } from '../../lib/utils';
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
@@ -100,7 +101,14 @@ export default function DashboardLayout() {
             <div className="rounded-lg bg-card border border-border/80 p-2.5 flex items-center gap-2.5">
               <div className="relative shrink-0">
                 {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="Avatar" className="w-8 h-8 rounded-md object-cover border border-border" />
+                  <img
+                    src={optimizeCloudinaryUrl(user.avatarUrl, 96)}
+                    alt="Avatar"
+                    width={32}
+                    height={32}
+                    decoding="async"
+                    className="w-8 h-8 rounded-md object-cover border border-border"
+                  />
                 ) : (
                   <div className="w-8 h-8 rounded-md bg-primary/10 text-primary font-bold text-xs flex items-center justify-center border border-primary/20">
                     {user.fullName ? user.fullName[0].toUpperCase() : 'U'}

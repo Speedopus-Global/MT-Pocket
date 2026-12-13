@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import { LogoLoop } from "./Logoloop";
+import { optimizeCloudinaryUrl } from "../../lib/utils";
 
 const COMMUNITY_USERS = [
   { id: "u-1", name: "Aarav Sharma", verified: true, avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80" },
@@ -74,8 +75,12 @@ export function UserAvatarMarquee({ users = [], onSelectUser }) {
             <div className="w-full h-full rounded-full overflow-hidden bg-background flex items-center justify-center border-2 border-background">
               {user.avatar ? (
                 <img
-                  src={user.avatar}
+                  src={optimizeCloudinaryUrl(user.avatar, 128)}
                   alt={user.name}
+                  width={64}
+                  height={64}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = "none";

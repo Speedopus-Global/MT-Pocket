@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { optimizeCloudinaryUrl } from '../lib/utils';
 import { sendPhoneOtp, verifyPhoneOtpAndGetToken, formatToE164 } from '../lib/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -630,8 +631,11 @@ function GeneralSettingsPage({
               <div className="absolute inset-[4px] bg-card rounded-full overflow-hidden flex items-center justify-center group">
                 {user.avatarUrl ? (
                   <img
-                    src={user.avatarUrl}
+                    src={optimizeCloudinaryUrl(user.avatarUrl, 288)}
                     alt="Avatar"
+                    width={144}
+                    height={144}
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (

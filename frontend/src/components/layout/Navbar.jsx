@@ -2,7 +2,7 @@ import { useLocation } from 'react-router-dom';
 import PillNav from './PillNav';
 import { useAuth } from '../../context/AuthContext';
 
-const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/v1787051289/image_dqvclu.png';
+const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto,w_128/v1787051289/image_dqvclu.png';
 
 export default function Navbar() {
   const { user } = useAuth();

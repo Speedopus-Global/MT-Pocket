@@ -30,9 +30,8 @@ import { Checkbox } from '../components/ui/checkbox';
 import { api } from '../lib/api';
 import { sendPhoneOtp, verifyPhoneOtpAndGetToken } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
-import { StickyBanner } from '../components/ui/sticky-banner';
 
-const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto/v1787051288/logo_pvvfwz.png';
+const logo = 'https://res.cloudinary.com/hyztwkou/image/upload/f_auto,q_auto,w_128/v1787051288/logo_pvvfwz.png';
 
 const CONSENT_SUMMARY = [
   'MT Pocket is a peer-to-peer technology matching platform and never handles, holds, or transmits money between users.',
@@ -249,33 +248,23 @@ export default function Register() {
   const isEmail = identifier.includes('@');
 
   return (
-    <div className="min-h-screen flex flex-col bg-background font-sans relative overflow-hidden">
-      {/* Sticky Banner - only on Registration page */}
-      <StickyBanner>
-        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-         
-          <span className="text-white/95 text-xs sm:text-sm">
-            Phone OTP is currently touching grass while telecom clearance is cooking . Use <strong className="text-white font-bold underline decoration-emerald-300/80 underline-offset-2">Email Verification</strong> for instant green flags & zero delays! 
-          </span>
-        </div>
-      </StickyBanner>
+    <div className="min-h-screen flex flex-col bg-background font-sans relative overflow-x-clip">
+      {/* Back to Home Button - fixed to the top-left side matching Login page */}
+      <div className="fixed top-4 left-4 sm:top-6 sm:left-8 z-20">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card/80 hover:bg-card border border-border/60 hover:border-border text-xs sm:text-sm font-semibold text-muted-foreground hover:text-foreground transition-all duration-200 shadow-xs backdrop-blur-xs group cursor-pointer"
+        >
+          <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1" />
+          <span>Back to Home</span>
+        </Link>
+      </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-6 sm:py-8">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 pt-16 pb-8 sm:py-12">
         {/* Ambient background decoration */}
         <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-80 w-96 rounded-full bg-primary/10 blur-[100px]" />
         
         <div className="w-full max-w-md relative z-10">
-          {/* Back to Home Button */}
-          <div className="mb-4">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group cursor-pointer"
-            >
-              <ArrowLeft size={15} className="transition-transform group-hover:-translate-x-1" />
-              <span>Back to Home</span>
-            </Link>
-          </div>
-          
           {/* Brand Header */}
           <div className="flex flex-col items-center mb-6 text-center">
             <Link to="/" className="inline-flex items-center gap-2.5 group mb-2">

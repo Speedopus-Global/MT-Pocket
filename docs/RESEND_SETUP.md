@@ -31,8 +31,7 @@ MT Pocket uses the **Resend HTTP API** (`https://api.resend.com/emails`) via nat
 Without a verified sending domain, Resend restricts `onboarding@resend.dev` to sending only to the Resend account owner's email address! For production delivery to all users:
 
 1. Log into [Resend Dashboard](https://resend.com/) -> **Domains** -> **Add Domain** (e.g., `mtpocket.in` or a subdomain like `mail.mtpocket.in`).
-2. Copy the DNS records provided by Resend (**SPF** `TXT`/`MX`, **DKIM** `TXT`, and optional **DMARC** `TXT`) into your **Cloudflare DNS** dashboard.
-   - **Important:** Keep Resend DNS verification records (`DKIM`/`SPF`) as **DNS Only (grey cloud)** in Cloudflare, never proxied.
+2. Copy the DNS records provided by Resend (**SPF** `TXT`/`MX`, **DKIM** `TXT`, and optional **DMARC** `TXT`) into your domain registrar's DNS management dashboard.
 3. Click **Verify DNS Records** in Resend until status reads **Verified**.
 4. Set `EMAIL_FROM=notifications@yourdomain.com` (matching your verified domain) and `EMAIL_PROVIDER=resend` in Render Environment Variables.
 
@@ -61,5 +60,5 @@ You do **not** need a live Resend API key or verified domain during local develo
 - **Webhooks:** Not implemented in this codebase (`no webhook endpoint receives Resend bounce/delivery events`). Delivery metrics and bounces must be viewed in **Resend Dashboard -> Emails / Logs**.
 - **Debugging Failures:**
   - `Resend API failed (403) ... You can only send testing emails to your own email address`: `EMAIL_FROM` is still `onboarding@resend.dev` or your custom domain isn't verified yet in Resend.
-  - Emails stuck in Spam or unverified `From` errors: check DKIM/SPF `TXT` records in Cloudflare and verify `EMAIL_FROM` domain matches your verified Resend domain.
+  - Emails stuck in Spam or unverified `From` errors: check DKIM/SPF `TXT` records at your DNS provider and verify `EMAIL_FROM` domain matches your verified Resend domain.
   - OTP errors in `AuthService` while nothing reaches inbox: verify `EMAIL_PROVIDER` isn't left as `stub` in production!
