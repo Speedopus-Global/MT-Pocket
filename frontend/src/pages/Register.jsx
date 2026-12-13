@@ -668,9 +668,6 @@ export default function Register() {
           </div>
         )}
       </AnimatePresence>
-
-      {/* Firebase invisible reCAPTCHA anchor */}
-      <div id="recaptcha-container" />
     </div>
   );
 }

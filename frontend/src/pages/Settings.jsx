@@ -28,6 +28,7 @@ import {
   FileCheck,
   RotateCcw,
   Video,
+  Pencil,
 } from 'lucide-react';
 import { Separator } from '../components/ui/separator';
 import InfoBanner from '../components/ui/InfoBanner';
@@ -53,7 +54,7 @@ async function reverseGeocode(lat, lng) {
 }
 
 const inputClass =
-  'w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-shadow cursor-text';
+  'w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-shadow cursor-text disabled:bg-muted/40 disabled:text-foreground/80 disabled:cursor-not-allowed';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -88,9 +89,11 @@ export default function Settings() {
   const [latitude, setLatitude]   = useState('');
   const [longitude, setLongitude] = useState('');
 
-  const [isSaving, setIsSaving]     = useState(false);
-  const [error, setError]           = useState('');
-  const [success, setSuccess]       = useState('');
+  const [isEditing, setIsEditing]     = useState(false);
+  const [justSaved, setJustSaved]     = useState(false);
+  const [isSaving, setIsSaving]       = useState(false);
+  const [error, setError]             = useState('');
+  const [success, setSuccess]         = useState('');
   const [isDetecting, setIsDetecting] = useState(false);
   const [gpsDetected, setGpsDetected] = useState(false);
 
@@ -189,8 +192,28 @@ export default function Settings() {
     );
   };
 
+  const handleStartEditing = () => {
+    setError('');
+    setSuccess('');
+    setJustSaved(false);
+    setIsEditing(true);
+  };
+
+  const handleCancelEditing = () => {
+    setFullName(user.fullName || '');
+    setEmail(user.email || '');
+    setPhone(user.phone || '');
+    setAddress(user.address || '');
+    setLatitude(user.location?.coordinates?.[1] ?? '');
+    setLongitude(user.location?.coordinates?.[0] ?? '');
+    setGpsDetected(false);
+    setError('');
+    setIsEditing(false);
+  };
+
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (!isEditing) return;
     setError('');
     setSuccess('');
     setIsSaving(true);
@@ -207,6 +230,9 @@ export default function Settings() {
         },
         accessToken
       );
+      const emailChanged = (updated.email || '').toLowerCase() !== (user.email || '').toLowerCase();
+      const phoneChanged = formatToE164(updated.phone) !== formatToE164(user.phone);
+
       updateUser({
         fullName: updated.fullName,
         email: updated.email,
@@ -216,10 +242,29 @@ export default function Settings() {
         address: updated.address,
         location: updated.location,
       });
-      if (updated.phone !== undefined) setPhone(updated.phone || '');
-      setSuccess('Profile updated successfully!');
-      if (email !== user.email) setEmailStep('idle');
-      if (formatToE164(phone) !== formatToE164(user.phone)) setPhoneStep('idle');
+
+      setFullName(updated.fullName || '');
+      setEmail(updated.email || '');
+      setPhone(updated.phone || '');
+      setAddress(updated.address || '');
+      setLatitude(updated.location?.coordinates?.[1] ?? '');
+      setLongitude(updated.location?.coordinates?.[0] ?? '');
+      setGpsDetected(false);
+
+      if (!updated.emailVerified || emailChanged) {
+        setEmailStep('idle');
+        setEmailOtp('');
+      }
+      if (!updated.phoneVerified || phoneChanged) {
+        setPhoneStep('idle');
+        setPhoneOtp('');
+        setFirebaseVerificationId(null);
+        confirmationResultRef.current = null;
+      }
+
+      setIsEditing(false);
+      setJustSaved(true);
+      setSuccess('Profile details saved!');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -330,6 +375,8 @@ export default function Settings() {
       setSuccess('Phone number verified successfully!');
       setPhoneStep('idle');
       setPhoneOtp('');
+      setFirebaseVerificationId(null);
+      confirmationResultRef.current = null;
     } catch (err) {
       const msg = err?.code === 'auth/invalid-verification-code'
         ? 'Incorrect 6-digit verification code. Please check and try again.'
@@ -385,6 +432,8 @@ export default function Settings() {
               email={email} setEmail={setEmail}
               phone={phone} setPhone={setPhone}
               address={address} setAddress={setAddress}
+              isEditing={isEditing} justSaved={justSaved}
+              handleStartEditing={handleStartEditing} handleCancelEditing={handleCancelEditing}
               isSaving={isSaving} error={error} success={success}
               isDetecting={isDetecting} gpsDetected={gpsDetected}
               handleDetectLocation={handleDetectLocation}
@@ -478,6 +527,7 @@ export default function Settings() {
 /* ------------------------------------------------------------------ */
 function GeneralSettingsPage({
   user, fullName, setFullName, email, setEmail, phone, setPhone, address, setAddress,
+  isEditing, justSaved, handleStartEditing, handleCancelEditing,
   isSaving, error, success, isDetecting, gpsDetected,
   handleDetectLocation, handleSaveProfile, handleAvatarChange,
   emailStep, emailOtp, setEmailOtp, emailVerifying,
@@ -486,6 +536,12 @@ function GeneralSettingsPage({
   handleRequestPhoneVerification, handleVerifyPhoneOtp, setPhoneStep,
   isApproved, isPending, badgeLabel, badgeColor, onOpenKyc,
 }) {
+  const isEmailModified = Boolean(
+    email && email.trim().toLowerCase() !== (user?.email || '').trim().toLowerCase()
+  );
+  const isPhoneModified = Boolean(
+    phone && formatToE164(phone) !== formatToE164(user?.phone)
+  );
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
       {/* Header */}
@@ -629,10 +685,20 @@ function GeneralSettingsPage({
 
           {/* Core Profile Edit Settings Form */}
           <motion.div variants={itemVariants} className="rounded-2xl border border-border bg-card p-8 shadow-md">
-            <h3 className="font-extrabold text-xl text-foreground tracking-tight mb-2">Core Profile Details</h3>
-            <p className="text-sm text-muted-foreground mb-6">Manage your contact credentials and location. Verification of both phone and email unlocks full platform capabilities.</p>
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
+              <div>
+                <h3 className="font-extrabold text-xl text-foreground tracking-tight">Core Profile Details</h3>
+                <p className="text-sm text-muted-foreground mt-1">Manage your contact credentials and location. Verification of both phone and email unlocks full platform capabilities.</p>
+              </div>
+              {!isEditing && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-600 shrink-0">
+                  <CheckCircle2 size={13} />
+                  {justSaved ? 'Saved' : 'Saved Profile'}
+                </span>
+              )}
+            </div>
 
-            <Separator className="mb-6" />
+            <Separator className="my-6" />
 
             <form onSubmit={handleSaveProfile} className="space-y-6">
               <div className="flex flex-col gap-2">
@@ -641,6 +707,7 @@ function GeneralSettingsPage({
                   id="fullName"
                   type="text"
                   required
+                  disabled={!isEditing}
                   placeholder="Enter your full name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -653,7 +720,7 @@ function GeneralSettingsPage({
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <label htmlFor="email" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Email Address</label>
-                    {user.email && user.emailVerified ? (
+                    {user.email && user.emailVerified && !isEmailModified ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
                         <CheckCircle2 size={12} /> Verified
                       </span>
@@ -667,15 +734,16 @@ function GeneralSettingsPage({
                     <input
                       id="email"
                       type="email"
+                      disabled={!isEditing}
                       placeholder="Enter your email address"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className={inputClass}
                     />
                   </div>
-                  {email && email.trim() !== (user?.email || '').trim() && (
+                  {isEmailModified && (
                     <InfoBanner variant="info" dismissible={false} className="mt-2 !py-2 !px-3 !text-xs">
-                      We'll need to verify your new email before it shows as verified.
+                      We'll need to verify your new email after saving before it shows as verified.
                     </InfoBanner>
                   )}
                 </div>
@@ -684,7 +752,7 @@ function GeneralSettingsPage({
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <label htmlFor="phone" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Mobile Number</label>
-                    {user.phone && user.phoneVerified ? (
+                    {user.phone && user.phoneVerified && !isPhoneModified ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
                         <CheckCircle2 size={12} /> Verified
                       </span>
@@ -698,15 +766,16 @@ function GeneralSettingsPage({
                     <input
                       id="phone"
                       type="tel"
+                      disabled={!isEditing}
                       placeholder="Enter your mobile number"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       className={inputClass}
                     />
                   </div>
-                  {phone && formatToE164(phone) !== formatToE164(user?.phone) && (
+                  {isPhoneModified && (
                     <InfoBanner variant="info" dismissible={false} className="mt-2 !py-2 !px-3 !text-xs">
-                      We'll need to verify your new phone number before it shows as verified.
+                      We'll need to verify your new phone number after saving before it shows as verified.
                     </InfoBanner>
                   )}
                 </div>
@@ -723,6 +792,7 @@ function GeneralSettingsPage({
                     <input
                       id="address"
                       type="text"
+                      disabled={!isEditing}
                       placeholder="Enter your full address or use GPS detection"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
@@ -746,8 +816,8 @@ function GeneralSettingsPage({
                   <button
                     type="button"
                     onClick={handleDetectLocation}
-                    disabled={isDetecting}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/5 text-primary text-sm font-bold px-4 h-[48px] hover:bg-primary/10 transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer shrink-0"
+                    disabled={!isEditing || isDetecting}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/5 text-primary text-sm font-bold px-4 h-[48px] hover:bg-primary/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer shrink-0"
                   >
                     {isDetecting ? (
                       <>
@@ -764,15 +834,36 @@ function GeneralSettingsPage({
                 </div>
               </div>
 
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-bold px-6 py-3.5 text-base hover:bg-primary/95 transition-all shadow-md shadow-primary/20 disabled:opacity-60 cursor-pointer"
-                >
-                  {isSaving && <Loader2 size={16} className="animate-spin" />}
-                  Save Details
-                </button>
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                {!isEditing ? (
+                  <button
+                    type="button"
+                    onClick={handleStartEditing}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-bold px-6 py-3.5 text-base hover:bg-primary/95 transition-all shadow-md shadow-primary/20 cursor-pointer"
+                  >
+                    <Pencil size={16} />
+                    Edit Details
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-bold px-6 py-3.5 text-base hover:bg-primary/95 transition-all shadow-md shadow-primary/20 disabled:opacity-60 cursor-pointer"
+                    >
+                      {isSaving && <Loader2 size={16} className="animate-spin" />}
+                      Save Details
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={handleCancelEditing}
+                      className="inline-flex items-center justify-center rounded-xl border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted font-bold px-5 py-3.5 text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </motion.div>
@@ -794,11 +885,11 @@ function GeneralSettingsPage({
               {phoneStep === 'idle' ? (
                 <button
                   onClick={handleRequestPhoneVerification}
-                  disabled={phoneVerifying}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 text-white font-bold px-5 py-3.5 text-sm hover:bg-amber-700 transition-colors disabled:opacity-60 cursor-pointer shadow-xs"
+                  disabled={phoneVerifying || isPhoneModified}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 text-white font-bold px-5 py-3.5 text-sm hover:bg-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   {phoneVerifying && <Loader2 size={14} className="animate-spin" />}
-                  Send Phone Verification OTP
+                  {isPhoneModified ? 'Save New Phone Number First' : 'Send Phone Verification OTP'}
                 </button>
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="flex flex-col sm:flex-row gap-4 items-end">
@@ -855,11 +946,11 @@ function GeneralSettingsPage({
               {emailStep === 'idle' ? (
                 <button
                   onClick={handleRequestEmailVerification}
-                  disabled={emailVerifying}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 text-white font-bold px-5 py-3.5 text-sm hover:bg-amber-700 transition-colors disabled:opacity-60 cursor-pointer shadow-xs"
+                  disabled={emailVerifying || isEmailModified}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 text-white font-bold px-5 py-3.5 text-sm hover:bg-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   {emailVerifying && <Loader2 size={14} className="animate-spin" />}
-                  Send Email Verification OTP
+                  {isEmailModified ? 'Save New Email Address First' : 'Send Email Verification OTP'}
                 </button>
               ) : (
                 <form onSubmit={handleVerifyEmailOtp} className="flex flex-col sm:flex-row gap-4 items-end">

@@ -6,6 +6,14 @@ import { User, UserDocument } from '../users/schemas/user.schema';
 
 import { NotificationsService } from '../notifications/notifications.service';
 
+const ADMIN_SENSITIVE_FIELDS =
+  '-passwordHash -refreshTokenHash ' +
+  '-otpHash -otpExpiresAt -otpAttempts ' +
+  '-emailOtpHash -emailOtpExpiresAt -emailOtpAttempts ' +
+  '-phoneOtpHash -phoneOtpExpiresAt -phoneOtpAttempts ' +
+  '-passwordResetOtpHash -passwordResetOtpExpiresAt -passwordResetOtpAttempts ' +
+  '-idDocumentPublicId';
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -21,12 +29,13 @@ export class AdminService {
   // ───────────────────────────────────────────────────────────
 
   async getAllUsers(page = 1, limit = 20, search = '') {
-    const query = search
+    const safeSearch = search ? search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+    const query = safeSearch
       ? {
           $or: [
-            { fullName: { $regex: search, $options: 'i' } },
-            { phone: { $regex: search, $options: 'i' } },
-            { email: { $regex: search, $options: 'i' } },
+            { fullName: { $regex: safeSearch, $options: 'i' } },
+            { phone: { $regex: safeSearch, $options: 'i' } },
+            { email: { $regex: safeSearch, $options: 'i' } },
           ],
         }
       : {};
@@ -34,9 +43,7 @@ export class AdminService {
     const [users, total] = await Promise.all([
       this.userModel
         .find(query)
-        .select(
-          '-passwordHash -refreshTokenHash -otpHash -emailOtpHash -passwordResetOtpHash',
-        )
+        .select(ADMIN_SENSITIVE_FIELDS)
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -57,9 +64,7 @@ export class AdminService {
   async getUserDetail(userId: string) {
     const user = await this.userModel
       .findById(userId)
-      .select(
-        '-passwordHash -refreshTokenHash -otpHash -emailOtpHash -passwordResetOtpHash',
-      )
+      .select(ADMIN_SENSITIVE_FIELDS)
       .lean();
 
     if (!user) {
@@ -75,6 +80,7 @@ export class AdminService {
       {
         accountStatus: 'suspended',
         suspensionReason: reason,
+        refreshTokenHash: null,
       },
       {
         returnDocument: 'after',
@@ -128,6 +134,7 @@ export class AdminService {
       userId,
       {
         accountStatus: 'banned',
+        refreshTokenHash: null,
       },
       {
         returnDocument: 'after',

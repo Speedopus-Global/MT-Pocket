@@ -11,7 +11,7 @@ import { ForgotPasswordRequestDto } from './dto/forgot.password.request.dto';
 import { ForgotPasswordResetDto } from './dto/forgot.password.reset.dto';
 import { RequestEmailDto } from './dto/request.email.dto';
 import { VerifyEmailDto } from './dto/verify.email.dto';
-import { FirebasePhoneTokenDto } from './dto/firebase.phone.token.dto';
+import { FirebasePhoneResetPasswordDto, FirebasePhoneTokenDto } from './dto/firebase.phone.token.dto';
 import { SetRoleDto } from './dto/set.role.dto';
 import { JwtAccessGuard } from './guards/jwt-access.guard';
 import { JwtRefreshGuard } from './guards/jwt.refresh-guard';
@@ -122,7 +122,7 @@ export class AuthController {
 
   /** Firebase phone password reset — frontend verified phone, sends ID token + new password */
   @Post('forgot-password/firebase-phone-reset')
-  forgotPasswordFirebasePhoneReset(@Body() dto: FirebasePhoneTokenDto & { newPassword: string }) {
+  forgotPasswordFirebasePhoneReset(@Body() dto: FirebasePhoneResetPasswordDto) {
     return this.authService.resetPasswordWithFirebasePhone(dto.firebaseIdToken, dto.newPassword);
   }
 

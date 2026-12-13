@@ -4,6 +4,17 @@ import { Model } from 'mongoose';
 import { User, UserDocument } from './schemas/user.schema';
 import { BlocksService } from '../Block/Block.service';
 
+export function normalizePhoneE164(phone?: string | null): string {
+  if (!phone) return '';
+  let clean = String(phone).trim().replace(/[\s\-()]/g, '');
+  if (!clean) return '';
+  if (clean.startsWith('+')) return clean;
+  if (clean.startsWith('0')) clean = clean.substring(1);
+  if (/^\d{10}$/.test(clean)) return `+91${clean}`;
+  if (/^91\d{10}$/.test(clean)) return `+${clean}`;
+  return `+${clean}`;
+}
+
 // Fields that must never reach the browser. findById() below is used
 // internally by auth flows (password/OTP comparisons, token rotation) and
 // needs these — anything user-facing should go through
@@ -67,11 +78,14 @@ export class UsersService implements OnModuleInit {
   }
 
   findByPhone(phone: string) {
-    return this.userModel.findOne({ phone }).exec();
+    const trimmed = phone.trim();
+    const normalized = normalizePhoneE164(trimmed);
+    const candidates = normalized && normalized !== trimmed ? [normalized, trimmed] : [trimmed];
+    return this.userModel.findOne({ phone: { $in: candidates } }).exec();
   }
 
   findByEmail(email: string) {
-    return this.userModel.findOne({ email }).exec();
+    return this.userModel.findOne({ email: email.trim().toLowerCase() }).exec();
   }
 
   findByIdentifier(identifier: string) {
@@ -118,15 +132,17 @@ export class UsersService implements OnModuleInit {
   }
 
   async findOrCreateByEmail(email: string): Promise<UserDocument> {
-    const existing = await this.findByEmail(email);
+    const normalized = email.trim().toLowerCase();
+    const existing = await this.findByEmail(normalized);
     if (existing) return existing;
-    return this.userModel.create({ email });
+    return this.userModel.create({ email: normalized });
   }
 
   async findOrCreateByPhone(phone: string): Promise<UserDocument> {
-    const existing = await this.findByPhone(phone);
+    const normalized = normalizePhoneE164(phone);
+    const existing = await this.findByPhone(normalized);
     if (existing) return existing;
-    return this.userModel.create({ phone });
+    return this.userModel.create({ phone: normalized });
   }
 
   async findOrCreateByIdentifier(identifier: string): Promise<UserDocument> {
@@ -137,6 +153,15 @@ export class UsersService implements OnModuleInit {
   updateById(id: string, update: Partial<User>) {
     return this.userModel
       .findByIdAndUpdate(id, update, { returnDocument: 'after' })
+      .exec();
+  }
+
+  // Filtered profile update for controller responses so password/OTP/token
+  // hashes are never leaked to the browser.
+  updatePublicProfileById(id: string, update: Partial<User>) {
+    return this.userModel
+      .findByIdAndUpdate(id, update, { returnDocument: 'after' })
+      .select(SENSITIVE_FIELDS)
       .exec();
   }
 }

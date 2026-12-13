@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, UnauthorizedException, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException, NotFoundException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 import { UsersService } from '../users/user.service';
 import { EmailService } from '../common/email/email.service';
 import { FirebaseAdminService } from '../common/firebase/firebase-admin.service';
@@ -28,6 +29,19 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
+  private ensureAccountActive(user: UserDocument) {
+    if (user.accountStatus === 'suspended') {
+      throw new ForbiddenException(
+        user.suspensionReason
+          ? `Your account has been suspended: ${user.suspensionReason}`
+          : 'Your account has been suspended.',
+      );
+    }
+    if (user.accountStatus === 'banned') {
+      throw new ForbiddenException('Your account has been permanently banned.');
+    }
+  }
+
   // ── REGISTRATION FLOW ───────────────────────────────────────────────
 
   /**
@@ -35,7 +49,8 @@ export class AuthService {
    * Phone registration now uses Firebase client-side OTP; see
    * `registerWithFirebasePhone()` below.
    */
-  async requestRegisterOtp(identifier: string) {
+  async requestRegisterOtp(rawIdentifier: string) {
+    const identifier = rawIdentifier.trim().toLowerCase();
     const isEmail = identifier.includes('@');
 
     if (!isEmail) {
@@ -47,7 +62,7 @@ export class AuthService {
     // Reject if already fully registered via this identifier
     const existing = await this.usersService.findByEmail(identifier);
 
-    if (existing && existing.passwordHash !== null) {
+    if (existing && existing.passwordHash) {
       throw new BadRequestException(
         'This email is already registered. Please log in.',
       );
@@ -81,7 +96,7 @@ export class AuthService {
 
     // Reject if already fully registered
     const existing = await this.usersService.findByPhone(phone);
-    if (existing && existing.passwordHash !== null) {
+    if (existing && existing.passwordHash) {
       throw new BadRequestException(
         'This phone number is already registered. Please log in.',
       );
@@ -154,7 +169,11 @@ export class AuthService {
     if (!user) {
       throw new BadRequestException('Verification required first');
     }
-    if (user.passwordHash !== null) {
+    const isEmail = identifier.includes('@');
+    if (isEmail ? !user.emailVerified : !user.phoneVerified) {
+      throw new BadRequestException('Please verify your OTP before completing registration');
+    }
+    if (user.passwordHash) {
       throw new BadRequestException('Registration already complete. Please log in.');
     }
 
@@ -189,6 +208,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid phone number/email or password');
     }
 
+    this.ensureAccountActive(user);
     return this.issueTokens(user);
   }
 
@@ -246,6 +266,7 @@ export class AuthService {
       throw new BadRequestException('Account not registered. Please sign up first.');
     }
 
+    this.ensureAccountActive(user);
     this.logger.log(`Firebase phone login: ${phone}`);
     return this.issueTokens(user);
   }
@@ -270,6 +291,8 @@ export class AuthService {
       const attemptsLeft = OTP_MAX_ATTEMPTS - (user.otpAttempts + 1);
       throw new BadRequestException(`Incorrect code — ${Math.max(attemptsLeft, 0)} attempts left`);
     }
+
+    this.ensureAccountActive(user);
 
     await this.usersService.updateById(user._id.toString(), {
       otpHash: null,
@@ -338,6 +361,7 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.usersService.updateById(user._id.toString(), {
       passwordHash,
+      refreshTokenHash: null,
       passwordResetOtpHash: null,
       passwordResetOtpExpiresAt: null,
       passwordResetOtpAttempts: 0,
@@ -371,6 +395,7 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(password, 10);
     await this.usersService.updateById(user._id.toString(), {
       passwordHash,
+      refreshTokenHash: null,
       passwordResetOtpHash: null,
       passwordResetOtpExpiresAt: null,
       passwordResetOtpAttempts: 0,
@@ -381,19 +406,29 @@ export class AuthService {
 
   // ── EMAIL VERIFICATION FLOW ─────────────────────────────────────────
 
-  async requestEmailVerification(userId: string, email: string) {
+  async requestEmailVerification(userId: string, rawEmail: string) {
+    const email = rawEmail.trim().toLowerCase();
+    const currentUser = await this.usersService.findById(userId);
+    if (!currentUser) {
+      throw new NotFoundException('User not found');
+    }
+    this.ensureAccountActive(currentUser);
+
     const existing = await this.usersService.findByEmail(email);
-    if (existing && existing._id.toString() !== userId && existing.emailVerified) {
-      throw new BadRequestException('Email is already registered by another verified user');
+    if (existing && existing._id.toString() !== userId) {
+      throw new BadRequestException('Email is already registered by another account');
     }
 
     const otp = generateOtp();
     const expiry = otpExpiryDate();
     const hash = await hashOtp(otp);
 
+    const isChangingEmail = (currentUser.email || '').toLowerCase() !== email;
+
     // Save temporary unverified email details onto current user
     await this.usersService.updateById(userId, {
       email,
+      ...(isChangingEmail ? { emailVerified: false } : {}),
       emailOtpHash: hash,
       emailOtpExpiresAt: expiry,
       emailOtpAttempts: 0,
@@ -443,16 +478,22 @@ export class AuthService {
    * here. We extract the verified phone and mark it on the user.
    */
   async verifyPhoneWithFirebase(userId: string, firebaseIdToken: string) {
+    const currentUser = await this.usersService.findById(userId);
+    if (!currentUser) {
+      throw new NotFoundException('User not found');
+    }
+    this.ensureAccountActive(currentUser);
+
     const decoded = await this.firebaseAdmin.verifyIdToken(firebaseIdToken);
     const phone = decoded.phone_number;
     if (!phone) {
       throw new BadRequestException('Firebase token does not contain a phone number');
     }
 
-    // Reject if a different verified user already owns this phone
+    // Reject if another account already holds this phone (avoids unique index 500s)
     const existing = await this.usersService.findByPhone(phone);
-    if (existing && existing._id.toString() !== userId && existing.phoneVerified) {
-      throw new BadRequestException('Phone number is already registered by another verified user');
+    if (existing && existing._id.toString() !== userId) {
+      throw new BadRequestException('Phone number is already registered by another account');
     }
 
     const updated = await this.usersService.updateById(userId, {
@@ -521,6 +562,7 @@ export class AuthService {
       throw new UnauthorizedException('Session invalid — please log in again');
     }
 
+    this.ensureAccountActive(user);
     return this.issueTokens(user);
   }
 
@@ -530,7 +572,7 @@ export class AuthService {
   }
 
   private async issueTokens(user: UserDocument) {
-    const payload = { sub: user._id.toString(), phone: user.phone, role: user.role ,systemRole: user.systemRole, };
+    const payload = { sub: user._id.toString(), phone: user.phone ?? null, role: user.role, systemRole: user.systemRole };
 
     const accessToken = this.jwtService.sign(payload, {
       secret: process.env.JWT_ACCESS_SECRET!,
@@ -538,7 +580,7 @@ export class AuthService {
     });
 
     const refreshToken = this.jwtService.sign(
-      { sub: user._id.toString() },
+      { sub: user._id.toString(), jti: randomUUID() },
       { secret: process.env.JWT_REFRESH_SECRET!, expiresIn: REFRESH_TOKEN_TTL },
     );
 

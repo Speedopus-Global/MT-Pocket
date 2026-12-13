@@ -1,0 +1,7 @@
+# Ignore local test suites and runner scripts so production repository stays clean
+scripts/
+backend/src/**/*.spec.ts
+!backend/src/app.controller.spec.ts
+backend/test/auth-profile.e2e-spec.ts
+backend/test/run-backend-tests.cjs
+frontend/tests/

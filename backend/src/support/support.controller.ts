@@ -12,6 +12,8 @@ import {
 import type { Request } from 'express';
 import { SupportService } from './support.service';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
+import { OptionalJwtAccessGuard } from '../auth/guards/optional-jwt-access.guard';
+import { RolesGuard, RequireRoles } from '../verification/guards/rbac.guard';
 
 import { CreateSupportTicketDto } from './dto/create-support-ticket.dto';
 
@@ -21,12 +23,13 @@ export class SupportController {
 
   // POST /support/tickets — create a support ticket (open to all / optionally authed)
   @Post('tickets')
+  @UseGuards(OptionalJwtAccessGuard)
   createTicket(
     @Body() dto: CreateSupportTicketDto,
     @Req() req: Request,
   ) {
     const user = req.user as any;
-    const userId = dto.userId || user?.sub || user?.id;
+    const userId = user?.sub || undefined;
     const senderEmail = dto.senderEmail || user?.email;
     const senderName = dto.senderName || user?.fullName;
 
@@ -50,7 +53,8 @@ export class SupportController {
 
   // GET /support/admin/tickets — list all tickets for Admin Dashboard
   @Get('admin/tickets')
-  @UseGuards(JwtAccessGuard)
+  @UseGuards(JwtAccessGuard, RolesGuard)
+  @RequireRoles('reviewer', 'super_admin')
   listAdminTickets(
     @Query('status') status?: string,
     @Query('category') category?: string,
@@ -67,7 +71,8 @@ export class SupportController {
 
   // PATCH /support/admin/tickets/:id/status — update status / notes (Admin)
   @Patch('admin/tickets/:id/status')
-  @UseGuards(JwtAccessGuard)
+  @UseGuards(JwtAccessGuard, RolesGuard)
+  @RequireRoles('reviewer', 'super_admin')
   updateStatus(
     @Param('id') id: string,
     @Body() body: { status: 'open' | 'in_progress' | 'resolved' | 'closed'; adminNotes?: string },

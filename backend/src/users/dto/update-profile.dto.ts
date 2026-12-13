@@ -37,6 +37,9 @@ export class UpdateProfileDto {
     return trimmed === '' ? undefined : trimmed;
   })
   @IsString()
+  @Matches(/^\+?[0-9\s\-()]{10,16}$/, {
+    message: 'Enter a valid mobile number (10–15 digits)',
+  })
   phone?: string;
 
   @IsOptional()
